@@ -15,16 +15,24 @@ import {
   updateAction,
 } from '@/services/actions'
 import {
+  approveTodayPlanRecord,
   getTodayPlanRecord,
   moveActionAcrossTodayPlanLists,
   moveActionWithinTodayPlan,
   reorderActionWithinTodayPlan,
   syncTodayPlanRecordFromActions,
-  setTodayPlanRecordContext,
+  upsertTodayPlanRecordDraftFromIntent,
 } from '@/services/daily-plan-record'
 import { generateDailyPlan } from '@/services/planner'
 import { useAuthContext } from '@/contexts/auth-context'
-import type { DailyIntent, DailyPlan, DailyPlanRecord, Action, PlanBias } from '@/types/database'
+import type {
+  DailyIntent,
+  DailyPlan,
+  DailyPlanPlannerContext,
+  DailyPlanRecord,
+  Action,
+  PlanBias,
+} from '@/types/database'
 import { ArrowDown, ArrowUp, Sparkles, Target, Trash2, MessageSquare, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { partitionTodayFocusActions } from '@/lib/today-focus-partition'
@@ -41,14 +49,16 @@ interface DraftPlan {
   proposedActions: DraftPlanAction[]
   tensionCallouts: string[]
   anchorProjectId: string | null
-  plannerContext: string | null
+  plannerContext: DailyPlanPlannerContext | null
 }
 
 function orderTodayActionsByRecord(
   actions: Action[],
   record: DailyPlanRecord | null
 ): Action[] {
-  if (!record) return actions
+  if (!record || record.status !== 'approved') {
+    return [...actions].sort((a, b) => a.orderIndex - b.orderIndex)
+  }
 
   const byId = new Map(actions.map((action) => [action.id, action]))
   const orderedIds = [...record.focusActionIds, ...record.queuedActionIds]
@@ -199,19 +209,36 @@ export function TodayFocus({
       proposedActions: result.data.proposedActions,
       tensionCallouts: result.data.tensionCallouts || [],
       anchorProjectId: result.data.anchorProjectId || null,
-      plannerContext: [
-        result.data.anchorRationale ? `Focus: ${result.data.anchorRationale}` : '',
-        ...(result.data.tensionCallouts || []),
-      ]
-        .filter(Boolean)
-        .join(' '),
+      plannerContext: {
+        summary: [
+          result.data.anchorRationale ? `Focus: ${result.data.anchorRationale}` : '',
+          ...(result.data.tensionCallouts || []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
+        inputSignals: [
+          intent?.intentText ? `Intent: ${intent.intentText}` : '',
+          `Bias: ${(intent?.planBias || 'balanced').replace('-', ' ')}`,
+          intent?.protectDeepWork ? 'Deep work protected' : '',
+        ].filter(Boolean),
+        planningFactors: (result.data.tensionCallouts || []).slice(0, 5),
+        selectionBasis: [
+          result.data.anchorRationale ? `Anchor: ${result.data.anchorRationale}` : 'Balanced action mix',
+          `Proposed actions: ${result.data.proposedActions?.length || 0}`,
+        ],
+        generationMeta: {
+          source,
+          generatedAt: new Date().toISOString(),
+        },
+      },
     })
     if (planningStartedAtRef.current !== null) {
       setDraftPreparedMs(Math.max(0, Math.round(performance.now() - planningStartedAtRef.current)))
       planningStartedAtRef.current = null
     }
     setDraftPreparedSource(source)
-  }, [user])
+  }, [user, intent])
 
   useEffect(() => {
     if (!user) return
@@ -299,16 +326,20 @@ export function TodayFocus({
         finalActionIds: actionIds,
       })
 
-      const contextResult = await setTodayPlanRecordContext(user.uid, {
-        intent: intent?.intentText || null,
-        plannerContext: draftPlan.plannerContext,
-        addedTodayActionIds: actionIds,
-      }, planRecord?.updatedAt)
-      if (!contextResult.success) {
-        if (contextResult.error === 'stale_write_conflict') {
+      const approvalResult = await approveTodayPlanRecord(
+        user.uid,
+        {
+          intent: intent?.intentText || null,
+          plannerContext: draftPlan.plannerContext,
+          approvedActionIds: actionIds,
+        },
+        planRecord?.version
+      )
+      if (!approvalResult.success) {
+        if (approvalResult.error === 'stale_write_conflict') {
           await handleStaleConflict()
         } else {
-          console.warn('Failed to save planner context:', contextResult.error)
+          console.warn('Failed to approve daily plan record:', approvalResult.error)
         }
       }
 
@@ -416,7 +447,7 @@ export function TodayFocus({
       actionId,
       list,
       'up',
-      planRecord?.updatedAt
+      planRecord?.version
     )
     if (!result.success) {
       if (result.error === 'stale_write_conflict') {
@@ -439,7 +470,7 @@ export function TodayFocus({
       actionId,
       list,
       'down',
-      planRecord?.updatedAt
+      planRecord?.version
     )
     if (!result.success) {
       if (result.error === 'stale_write_conflict') {
@@ -461,7 +492,7 @@ export function TodayFocus({
       user.uid,
       actionId,
       from,
-      planRecord?.updatedAt
+      planRecord?.version
     )
     if (!result.success) {
       if (result.error === 'stale_write_conflict') {
@@ -485,7 +516,7 @@ export function TodayFocus({
       list,
       sourceActionId,
       targetActionId,
-      planRecord?.updatedAt
+      planRecord?.version
     )
     if (!result.success) {
       if (result.error === 'stale_write_conflict') {
@@ -517,6 +548,13 @@ export function TodayFocus({
       setLoadError(result.error || 'Failed to save today intent')
       return
     }
+
+    const draftResult = await upsertTodayPlanRecordDraftFromIntent(
+      user.uid,
+      intentDraft.trim() || null
+    )
+    if (!draftResult.success) console.warn('Failed to upsert daily plan record draft:', draftResult.error)
+
     setEditingIntent(false)
     await loadData()
   }
@@ -533,8 +571,10 @@ export function TodayFocus({
       console.error('Failed to restore suppressed action:', result.error)
       return
     }
-    const sync = await syncTodayPlanRecordFromActions(user.uid)
-    if (!sync.success) console.warn('Failed to sync plan record after restore:', sync.error)
+    if (planRecord?.status === 'approved') {
+      const sync = await syncTodayPlanRecordFromActions(user.uid)
+      if (!sync.success) console.warn('Failed to sync plan record after restore:', sync.error)
+    }
     await loadData()
   }
 
@@ -864,7 +904,12 @@ export function TodayFocus({
       {planRecord?.plannerContext ? (
         <AnimatedCard index={3}>
           <h3 className="font-semibold mb-2">Planner context</h3>
-          <p className="text-sm text-white/70">{planRecord.plannerContext}</p>
+          <p className="text-sm text-white/70">{planRecord.plannerContext.summary}</p>
+          {planRecord.plannerContext.inputSignals.length > 0 ? (
+            <p className="mt-2 text-xs text-white/50">
+              {planRecord.plannerContext.inputSignals.join(' • ')}
+            </p>
+          ) : null}
         </AnimatedCard>
       ) : null}
 

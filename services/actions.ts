@@ -13,7 +13,12 @@ import {
   dateToTimestamp,
 } from '@/lib/storage/firestore'
 import { classifyScopeTask } from '@/lib/scope-task-grouping'
-import { promoteQueuedAfterCompletion, syncTodayPlanRecordFromActions } from './daily-plan-record'
+import {
+  isTodayPlanRecordApproved,
+  getTodayPlanRecord,
+  promoteQueuedAfterCompletion,
+  syncTodayPlanRecordFromActions,
+} from './daily-plan-record'
 import { getTodayDateString, isToday } from '@/lib/utils/date'
 import type { Action } from '@/types/database'
 import type { ActionResponse } from '@/types/actions'
@@ -59,6 +64,9 @@ async function applyCarryoverPolicy(
   userId: string,
   carryoverSuppressAfter: number
 ): Promise<void> {
+  const todayPlanRecordResult = await getTodayPlanRecord(userId)
+  if (todayPlanRecordResult.success && todayPlanRecordResult.data?.status === 'skipped') return
+
   const today = getTodayDateString()
   const actions = await getDocuments<Action>(actionsCollection, [
     where('userId', '==', userId),
@@ -429,10 +437,17 @@ export async function createAction(
       }
     )
 
-    // Keep today's persisted focus/queue record aligned with surfaced actions.
-    const syncResult = await syncTodayPlanRecordFromActions(userId)
-    if (!syncResult.success) {
-      console.warn('Failed to sync daily plan record after action create:', syncResult.error)
+    // Persist focus/queue ordering only once a day has an approved execution plan.
+    const approvedResult = await isTodayPlanRecordApproved(userId)
+    if (!approvedResult.success) {
+      console.warn('Failed to check daily plan record status after action create:', approvedResult.error)
+      return { success: true, data: actionId }
+    }
+    if (approvedResult.data) {
+      const syncResult = await syncTodayPlanRecordFromActions(userId)
+      if (!syncResult.success) {
+        console.warn('Failed to sync daily plan record after action create:', syncResult.error)
+      }
     }
 
     return { success: true, data: actionId }

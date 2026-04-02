@@ -5,6 +5,10 @@ import { GlassPanel } from '@/components/layout/glass-panel'
 import { Button } from '@/components/ui/button'
 import { Sparkles } from 'lucide-react'
 import { createOrUpdateDailyIntent } from '@/services/daily-intent'
+import {
+  setTodayPlanRecordSkipped,
+  upsertTodayPlanRecordDraftFromIntent,
+} from '@/services/daily-plan-record'
 import type { PlanBias } from '@/types/database'
 import { cn } from '@/lib/utils/cn'
 
@@ -40,14 +44,19 @@ export function DailyStartupModal({ isOpen, userId, onComplete }: DailyStartupMo
   const handleSkip = async () => {
     setLoading(true)
     try {
+      const trimmed = intentText.trim()
       const result = await createOrUpdateDailyIntent(userId, {
         skipped: true,
         planBias: 'balanced',
+        intentText: trimmed || undefined,
       })
       if (!result.success) {
         console.error('Failed to skip intent:', result.error)
         return
       }
+
+      const recordResult = await setTodayPlanRecordSkipped(userId, trimmed || null)
+      if (!recordResult.success) console.warn('Failed to set skipped daily plan record:', recordResult.error)
       onComplete()
     } finally {
       setLoading(false)
@@ -66,6 +75,12 @@ export function DailyStartupModal({ isOpen, userId, onComplete }: DailyStartupMo
         console.error('Failed to save intent:', result.error)
         alert(`Failed to save: ${result.error}`)
       }
+
+      const recordResult = await upsertTodayPlanRecordDraftFromIntent(
+        userId,
+        intentText.trim() || null
+      )
+      if (!recordResult.success) console.warn('Failed to upsert daily plan record draft:', recordResult.error)
     } catch (error) {
       console.error('Error saving intent:', error)
       alert(`Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`)

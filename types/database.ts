@@ -129,13 +129,43 @@ export interface DailyPlan {
 export interface DailyPlanRecord {
   id: string // date-based (e.g., "2026-02-21")
   userId: string
+  version: number
+  status: 'draft' | 'skipped' | 'approved'
   intent: string | null
-  plannerContext: string | null
+  plannerContext: DailyPlanPlannerContext | null
+  history: DailyPlanRecordHistoryEvent[]
+  approvedAt?: Date | string
   focusActionIds: string[] // Ordered, typically max 5
   queuedActionIds: string[] // Ordered tail after focus
   addedTodayActionIds?: string[] // Optional user-added list for the day
+  initialPlanSnapshot?: DailyPlanInitialSnapshot
   createdAt: Date | string
   updatedAt: Date | string
+}
+
+export interface DailyPlanInitialSnapshot {
+  intent: string | null
+  plannerContext: DailyPlanPlannerContext | null
+  focusActionIds: string[]
+  queuedActionIds: string[]
+  approvedAt: Date | string
+}
+
+export interface DailyPlanRecordHistoryEvent {
+  at: Date | string
+  type: 'draft_created' | 'draft_updated' | 'skipped' | 'approved'
+  note?: string
+}
+
+export interface DailyPlanPlannerContext {
+  summary: string
+  inputSignals: string[]
+  planningFactors: string[]
+  selectionBasis: string[]
+  generationMeta: {
+    source: 'manual' | 'auto' | 'amended'
+    generatedAt: Date | string
+  }
 }
 
 export type AIEventType = 'insight' | 'suggestion' | 'summary' | 'praise'
