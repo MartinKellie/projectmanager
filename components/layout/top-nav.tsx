@@ -3,9 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { OnboardingModal } from '@/components/onboarding/onboarding-modal'
-import { useAuthContext } from '@/contexts/auth-context'
-import { initializeDummyData } from '@/lib/data/dummy-data'
-import { Plus, Database, Building2, User, FolderKanban, Settings } from 'lucide-react'
+import { Plus, Building2, User, FolderKanban, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { SettingsModal } from '@/components/settings/settings-modal'
 import type { OnboardingStep } from '@/components/onboarding/onboarding-modal'
@@ -18,7 +16,6 @@ interface TopNavProps {
 }
 
 export function TopNav({ currentView, onViewChange }: TopNavProps) {
-  const { user } = useAuthContext()
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false)
   const [addNewInitialStep, setAddNewInitialStep] = useState<OnboardingStep>('select')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -28,22 +25,6 @@ export function TopNav({ currentView, onViewChange }: TopNavProps) {
   const handleContactCreate = () => {}
 
   const handleProjectCreate = () => {}
-
-  const handleInitializeDummyData = async () => {
-    if (user) {
-      try {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('dummy_data_initialized')
-        }
-        await initializeDummyData(user.uid)
-        alert('Dummy data initialized! Refreshing page...')
-        window.location.reload()
-      } catch (error) {
-        console.error('Failed to initialize:', error)
-        alert(`Failed to initialize dummy data: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      }
-    }
-  }
 
   const handleAddNewClick = () => {
     const initialStepByView: Record<ViewType, OnboardingStep> = {
@@ -123,17 +104,6 @@ export function TopNav({ currentView, onViewChange }: TopNavProps) {
             Settings
           </Button>
           
-          {process.env.NODE_ENV === 'development' && (
-            <Button
-              onClick={handleInitializeDummyData}
-              variant="ghost"
-              size="sm"
-              className="gap-2 text-xs"
-              title="Initialize dummy data"
-            >
-              <Database size={16} />
-            </Button>
-          )}
         </div>
       </nav>
 

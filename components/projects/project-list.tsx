@@ -14,7 +14,6 @@ import { FolderKanban, Building2 } from 'lucide-react'
 import { formatRelativeTime } from '@/lib/utils/date'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
 import { triggerAppToast } from '@/lib/events/toast'
-import { isSampleProject } from '@/lib/data/is-sample-data'
 
 interface ProjectListProps {
   userId: string
@@ -146,7 +145,7 @@ export function ProjectList({ userId, onProjectOpen }: ProjectListProps) {
             key={project.id}
             className="p-4"
             variant="default"
-            tone={isSampleProject(project) ? 'sample' : 'default'}
+            tone="default"
             index={index}
             glimmer={settings.glimmerEnabled}
           >

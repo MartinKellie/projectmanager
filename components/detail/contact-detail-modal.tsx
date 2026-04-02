@@ -6,8 +6,6 @@ import { DetailModalShell } from './detail-modal-shell'
 import { DetailFieldList, DetailFieldRow } from './detail-field-list'
 import { PlaceholderDetailSection } from './placeholder-detail-section'
 import { DetailModalActions } from './detail-modal-actions'
-import { SampleDataNotice } from './sample-data-notice'
-import { isSampleContact } from '@/lib/data/is-sample-data'
 
 interface ContactDetailModalProps {
   contact: Contact | null
@@ -47,7 +45,6 @@ export function ContactDetailModal({
         ) : null
       }
     >
-      {isSampleContact(contact) ? <SampleDataNotice /> : null}
       <DetailFieldList>
         <DetailFieldRow label="Business" value={businessName} />
         <DetailFieldRow label="Role" value={contact.role} />

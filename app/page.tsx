@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppLayout } from '@/components/layout/app-layout'
 import { GlassPanel } from '@/components/layout/glass-panel'
-import { DummyDataInitializer } from '@/components/onboarding/dummy-data-initializer'
 import { ProjectList } from '@/components/projects/project-list'
 import { TodayFocus } from '@/components/focus/today-focus'
 import { useAuthContext } from '@/contexts/auth-context'
@@ -52,7 +51,6 @@ export default function HomePage() {
 
   return (
     <>
-      <DummyDataInitializer />
       {toastMessage && (
         <div className="fixed bottom-4 right-4 z-50 rounded-lg border border-white/20 bg-black/70 px-4 py-2 text-sm text-white shadow-depth">
           {toastMessage}

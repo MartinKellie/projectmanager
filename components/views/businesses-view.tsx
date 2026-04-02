@@ -10,7 +10,6 @@ import { Building2, Globe, Briefcase } from 'lucide-react'
 import { BusinessDetailModal } from '@/components/detail/business-detail-modal'
 import { EditBusinessModal } from '@/components/edit-forms/edit-business-modal'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
-import { isSampleBusiness } from '@/lib/data/is-sample-data'
 
 interface BusinessesViewProps {
   userId: string
@@ -84,7 +83,7 @@ export function BusinessesView({ userId }: BusinessesViewProps) {
             key={business.id}
             className="p-4"
             variant="default"
-            tone={isSampleBusiness(business) ? 'sample' : 'default'}
+            tone="default"
             index={index}
           >
             <div

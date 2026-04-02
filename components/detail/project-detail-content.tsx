@@ -4,8 +4,6 @@ import type { Project } from '@/types/database'
 import { formatDate, formatRelativeTime } from '@/lib/utils/date'
 import { DetailFieldList, DetailFieldRow } from './detail-field-list'
 import { PlaceholderDetailSection } from './placeholder-detail-section'
-import { SampleDataNotice } from './sample-data-notice'
-import { isSampleProject } from '@/lib/data/is-sample-data'
 import { ProjectDetailScopeSection } from './project-detail-scope-section'
 
 interface ProjectDetailContentProps {
@@ -23,7 +21,6 @@ export function ProjectDetailContent({
 }: ProjectDetailContentProps) {
   return (
     <>
-      {isSampleProject(project) ? <SampleDataNotice /> : null}
       <DetailFieldList>
         <DetailFieldRow label="Client" value={project.clientName} />
         <DetailFieldRow

@@ -94,7 +94,6 @@ export function TodayFocus({
   const [dismissedSuppressed, setDismissedSuppressed] = useState<Set<string>>(new Set())
   const [showStartupModal, setShowStartupModal] = useState(false)
   const [planning, setPlanning] = useState(false)
-  const [autoPreparing, setAutoPreparing] = useState(false)
   const [applyingDraft, setApplyingDraft] = useState(false)
   const [editingIntent, setEditingIntent] = useState(false)
   const [intentDraft, setIntentDraft] = useState('')
@@ -239,49 +238,6 @@ export function TodayFocus({
     }
     setDraftPreparedSource(source)
   }, [user, intent])
-
-  useEffect(() => {
-    if (!user) return
-    if (loading) return
-    if (showStartupModal) return
-    if (!intent || intent.skipped) return
-    if (draftPlan) return
-    if (actions.length > 0) return
-    if (autoPreparing || planning || applyingDraft) return
-
-    const key = `auto_plan_draft_prepared_${user.uid}_${new Date().toDateString()}`
-    if (typeof window !== 'undefined' && window.localStorage.getItem(key) === 'true') return
-
-    const currentUser = user
-    const currentIntent = intent
-
-    async function prepareDraft() {
-      setAutoPreparing(true)
-      planningStartedAtRef.current = performance.now()
-      try {
-        const result = await generateDailyPlan(currentUser.uid, currentIntent.planBias || 'balanced')
-        handleDraftPlanResult(result, 'auto')
-        if (typeof window !== 'undefined') window.localStorage.setItem(key, 'true')
-      } catch (error) {
-        console.error('Failed to auto-prepare draft plan:', error)
-      } finally {
-        setAutoPreparing(false)
-      }
-    }
-
-    void prepareDraft()
-  }, [
-    user,
-    loading,
-    showStartupModal,
-    intent,
-    draftPlan,
-    actions.length,
-    autoPreparing,
-    planning,
-    applyingDraft,
-    handleDraftPlanResult,
-  ])
 
   const handlePlanMyDayWithDefault = async () => {
     if (!user) return
@@ -851,10 +807,10 @@ export function TodayFocus({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={planning || autoPreparing || applyingDraft}
+              disabled={planning || applyingDraft}
               onClick={() => void handlePlanMyDay()}
             >
-              {planning || autoPreparing ? 'Refreshing…' : 'Regenerate draft'}
+              {planning ? 'Refreshing…' : 'Regenerate draft'}
             </Button>
             <Button
               type="button"

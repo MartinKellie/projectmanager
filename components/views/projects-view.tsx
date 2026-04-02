@@ -13,7 +13,6 @@ import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
 import { formatRelativeTime, formatDate } from '@/lib/utils/date'
 import { APP_DATA_REFRESH_EVENT } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
-import { isSampleProject } from '@/lib/data/is-sample-data'
 
 interface ProjectsViewProps {
   userId: string
@@ -101,7 +100,7 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
             key={project.id}
             className="p-4"
             variant="default"
-            tone={isSampleProject(project) ? 'sample' : 'default'}
+            tone="default"
             index={index}
           >
             <div

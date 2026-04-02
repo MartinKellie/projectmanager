@@ -6,8 +6,6 @@ import { DetailModalShell } from './detail-modal-shell'
 import { DetailFieldList, DetailFieldRow } from './detail-field-list'
 import { PlaceholderDetailSection } from './placeholder-detail-section'
 import { DetailModalActions } from './detail-modal-actions'
-import { SampleDataNotice } from './sample-data-notice'
-import { isSampleBusiness } from '@/lib/data/is-sample-data'
 
 interface BusinessDetailModalProps {
   business: Business | null
@@ -42,7 +40,6 @@ export function BusinessDetailModal({
         ) : null
       }
     >
-      {isSampleBusiness(business) ? <SampleDataNotice /> : null}
       <DetailFieldList>
         <DetailFieldRow label="Industry" value={business.industry} />
         <DetailFieldRow

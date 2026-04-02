@@ -11,7 +11,6 @@ import { User, Mail, Phone, Briefcase, Building2 } from 'lucide-react'
 import { ContactDetailModal } from '@/components/detail/contact-detail-modal'
 import { EditContactModal } from '@/components/edit-forms/edit-contact-modal'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
-import { isSampleContact } from '@/lib/data/is-sample-data'
 
 interface ContactsViewProps {
   userId: string
@@ -95,7 +94,7 @@ export function ContactsView({ userId }: ContactsViewProps) {
             key={contact.id}
             className="p-4"
             variant="default"
-            tone={isSampleContact(contact) ? 'sample' : 'default'}
+            tone="default"
             index={index}
           >
             <div

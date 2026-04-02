@@ -22,10 +22,9 @@ npx firebase deploy --only firestore:rules --project <your-project-id>
 
 This repo includes `firestore.rules` at the project root.
 
-### 9. Populate initial data (dummy seed)
+### 9. Populate initial data
 
-This app seeds sample data on first load using `DummyDataInitializer` (`components/onboarding/dummy-data-initializer.tsx`).
-After your rules are deployed, run the app locally (`npm run dev`) and open `http://localhost:3000` once. The seed will skip automatically if your collections already contain data.
+No dummy seed is included. Create real businesses, contacts and projects through the UI after your rules are deployed.
 
 ---
 
