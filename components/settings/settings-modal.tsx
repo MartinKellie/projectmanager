@@ -4,6 +4,10 @@ import { useState } from 'react'
 import { GlassPanel } from '@/components/layout/glass-panel'
 import { Button } from '@/components/ui/button'
 import { useSettings } from '@/contexts/settings-context'
+import { useAuthContext } from '@/contexts/auth-context'
+import { resetUserData } from '@/services/data-reset'
+import { triggerAppDataRefresh } from '@/lib/events/data-refresh'
+import { triggerAppToast } from '@/lib/events/toast'
 import { PomodoroSettings } from './pomodoro-settings'
 import { X } from 'lucide-react'
 
@@ -14,6 +18,32 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const { settings, updateSetting } = useSettings()
+  const { user } = useAuthContext()
+  const [resetConfirmText, setResetConfirmText] = useState('')
+  const [isResettingData, setIsResettingData] = useState(false)
+
+  async function handleResetUserData() {
+    if (!user) return
+    if (resetConfirmText.trim() !== 'RESET') return
+    const confirmed = window.confirm(
+      'This permanently deletes all your businesses, contacts, projects, actions, and planning history. Continue?'
+    )
+    if (!confirmed) return
+
+    setIsResettingData(true)
+    const result = await resetUserData(user.uid)
+    setIsResettingData(false)
+
+    if (!result.success) {
+      window.alert(result.error || 'Failed to reset your data')
+      return
+    }
+
+    setResetConfirmText('')
+    triggerAppDataRefresh()
+    triggerAppToast({ message: 'Your data has been reset' })
+    onClose()
+  }
 
   if (!isOpen) return null
 
@@ -125,6 +155,31 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           </div>
 
           <PomodoroSettings />
+
+          <div className="rounded-lg border border-red-400/30 bg-red-500/10 p-4">
+            <h3 className="font-medium text-red-100 mb-1">Danger zone</h3>
+            <p className="text-sm text-red-100/75">
+              Type <span className="font-semibold">RESET</span> to permanently clear all your app data.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                placeholder="Type RESET"
+                className="w-full rounded-md border border-red-300/25 bg-black/30 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-300/30"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!user || isResettingData || resetConfirmText.trim() !== 'RESET'}
+                onClick={() => void handleResetUserData()}
+                className="border-red-300/30 text-red-100 hover:bg-red-500/20"
+              >
+                {isResettingData ? 'Resetting…' : 'Reset data'}
+              </Button>
+            </div>
+          </div>
         </div>
       </GlassPanel>
     </div>
