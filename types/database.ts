@@ -49,6 +49,58 @@ export interface Contact {
   archived: boolean
 }
 
+export type ProjectType = 'software' | 'writing' | 'research' | 'business' | 'personal' | 'other'
+
+export type ProjectPhase =
+  | 'idea'
+  | 'scoping'
+  | 'setup'
+  | 'build'
+  | 'test'
+  | 'launch'
+  | 'maintain'
+
+export type ProjectDeadlineType = 'none' | 'soft' | 'hard'
+
+export type ProjectPriorityLevel = 'low' | 'normal' | 'high' | 'critical'
+
+export type PlanningProfile = 'software' | 'writing' | 'generic'
+
+export type ActionGenerationMode = 'conservative' | 'standard' | 'aggressive'
+
+export type ScopeSourceDocumentType = 'scope' | 'brief' | 'notes' | 'outline' | 'unknown'
+
+export type FieldOrigin = 'extracted' | 'user_entered' | 'user_edited' | 'defaulted'
+
+export interface ProjectSoftwareProfile {
+  productType?: 'web_app' | 'browser_extension' | 'mobile_app' | 'api' | 'library' | 'tool' | 'other'
+  techStack?: string[]
+  architectureNotes?: string | null
+  deliveryPhases?: string[]
+  keyFeatureAreas?: string[]
+}
+
+export interface ProjectWorkstream {
+  id: string
+  title: string
+  orderIndex: number
+}
+
+export interface ProjectMilestone {
+  id: string
+  title: string
+  orderIndex: number
+}
+
+export interface ProjectInitialStructureSnapshot {
+  generatedAt: Date | string
+  workstreams: ProjectWorkstream[]
+  milestones: ProjectMilestone[]
+  openQuestions: string[]
+  starterActionIds: string[]
+  structureConfidence?: number
+}
+
 export interface Project {
   id: string
   userId: string
@@ -64,6 +116,43 @@ export interface Project {
   templateProjectId: string | null // If created from a template, reference the original project
   /** Imported scope (e.g. scope.md) for task generation; optional */
   scopeMarkdown?: string | null
+  /** Scope import: original filename */
+  scopeSourceFileName?: string | null
+  scopeSourceDocumentType?: ScopeSourceDocumentType | null
+  /** Review-first import fields */
+  summary?: string | null
+  projectType?: ProjectType | null
+  desiredOutcome?: string | null
+  currentPhase?: ProjectPhase | null
+  description?: string | null
+  constraints?: string | null
+  deadlineType?: ProjectDeadlineType | null
+  targetDate?: Date | string | null
+  priorityLevel?: ProjectPriorityLevel | null
+  definitionOfProgress?: string | null
+  softwareProfile?: ProjectSoftwareProfile | null
+  fieldConfidence?: Record<string, number> | null
+  fieldOrigin?: Record<string, FieldOrigin> | null
+  planningProfile?: PlanningProfile | null
+  actionGenerationMode?: ActionGenerationMode | null
+  structureConfidence?: number | null
+  /** Immutable copy of first post-save structure generation */
+  initialStructureSnapshot?: ProjectInitialStructureSnapshot | null
+  workstreams?: ProjectWorkstream[] | null
+  milestones?: ProjectMilestone[] | null
+  openQuestions?: string[] | null
+  /** Normalised scope-import workstream labels; used to anchor post-save starter structure. */
+  importCandidateWorkstreams?: string[] | null
+  /** Which source produced importCandidateWorkstreams. */
+  importWorkstreamSource?: 'scope' | 'custom' | 'default' | null
+  /** Deterministic resolver trace for import-time anchors. */
+  importWorkstreamTrace?: Record<string, unknown> | null
+  /** Hash of normalised scope text used for resolver trace. */
+  scopeMarkdownHash?: string | null
+  /** Resolver version used to produce importCandidateWorkstreams. */
+  deterministicResolverVersion?: string | null
+  /** True only when user explicitly customised workstream chips before save. */
+  didUserCustomizeWorkstreams?: boolean | null
 }
 
 export interface TimeLog {

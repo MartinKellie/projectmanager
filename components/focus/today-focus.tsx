@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils/cn'
 import { partitionTodayFocusActions } from '@/lib/today-focus-partition'
 import { TodayFocusActionsSection } from '@/components/focus/today-focus-actions-section'
 import { useSettings } from '@/contexts/settings-context'
+import { openAlertDialog } from '@/lib/events/confirm-dialog'
 
 interface DraftPlanAction {
   text: string
@@ -199,7 +200,10 @@ export function TodayFocus({
   ) => {
     if (!user || !result.success || !result.data) {
       if (result.error) {
-        alert(`Failed to generate plan: ${result.error}`)
+        void openAlertDialog({
+          title: 'Plan generation failed',
+          message: `Failed to generate plan: ${result.error}`,
+        })
       }
       return
     }
@@ -249,7 +253,10 @@ export function TodayFocus({
       handleDraftPlanResult(result, 'manual')
     } catch (error) {
       console.error('Failed to generate plan:', error)
-      alert(`Failed to generate plan: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      await openAlertDialog({
+        title: 'Plan generation failed',
+        message: `Failed to generate plan: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      })
     } finally {
       setPlanning(false)
     }
@@ -312,7 +319,10 @@ export function TodayFocus({
       setDraftPlan(null)
     } catch (error) {
       console.error('Failed to process plan result:', error)
-      alert(`Failed to save plan: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      await openAlertDialog({
+        title: 'Plan save failed',
+        message: `Failed to save plan: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      })
     } finally {
       setApplyingDraft(false)
     }
@@ -367,7 +377,10 @@ export function TodayFocus({
       handleDraftPlanResult(result, 'manual')
     } catch (error) {
       console.error('Failed to generate plan:', error)
-      alert(`Failed to generate plan: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      await openAlertDialog({
+        title: 'Plan generation failed',
+        message: `Failed to generate plan: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      })
     } finally {
       setPlanning(false)
     }

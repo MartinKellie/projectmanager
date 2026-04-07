@@ -8,11 +8,14 @@ import { AnimatedCard } from '@/components/ui/animated-card'
 import { ProjectDetailModal } from '@/components/detail/project-detail-modal'
 import { EditProjectModal } from '@/components/edit-forms/edit-project-modal'
 import type { Business, Project } from '@/types/database'
-import { FolderKanban, Building2, Calendar, TrendingUp } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FileUp, FolderKanban, Building2, Calendar, TrendingUp } from 'lucide-react'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
 import { formatRelativeTime, formatDate } from '@/lib/utils/date'
-import { APP_DATA_REFRESH_EVENT } from '@/lib/events/data-refresh'
+import { truncateText } from '@/lib/utils/truncate-text'
+import { APP_DATA_REFRESH_EVENT, triggerAppDataRefresh } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
+import { ProjectScopeImportModal } from '@/components/projects/project-scope-import-modal'
 
 interface ProjectsViewProps {
   userId: string
@@ -24,6 +27,7 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
   const [loading, setLoading] = useState(true)
   const [detailProject, setDetailProject] = useState<Project | null>(null)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
+  const [scopeImportOpen, setScopeImportOpen] = useState(false)
 
   const loadProjects = useCallback(async () => {
     try {
@@ -84,16 +88,50 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
 
   if (projects.length === 0) {
     return (
-      <div className="text-center py-8">
-        <FolderKanban size={48} className="mx-auto mb-4 text-white/40" />
-        <p className="text-white/60">No projects yet</p>
-        <p className="text-xs text-white/40 mt-2">Use &quot;Add New&quot; to create your first project</p>
-      </div>
+      <>
+        <div className="text-center py-8">
+          <FolderKanban size={48} className="mx-auto mb-4 text-white/40" />
+          <p className="text-white/60">No projects yet</p>
+          <p className="text-xs text-white/40 mt-2">Use &quot;Add New&quot; to create your first project</p>
+          <div className="mt-4 flex items-center justify-center">
+            <Button
+              type="button"
+              variant="default"
+              className="gap-2"
+              onClick={() => setScopeImportOpen(true)}
+            >
+              <FileUp size={16} />
+              New project from scope
+            </Button>
+          </div>
+        </div>
+        <ProjectScopeImportModal
+          isOpen={scopeImportOpen}
+          userId={userId}
+          onClose={() => setScopeImportOpen(false)}
+          onCreated={() => {
+            triggerAppDataRefresh()
+            triggerAppToast({ message: 'Project created from scope' })
+            void loadProjects()
+          }}
+        />
+      </>
     )
   }
 
   return (
     <>
+      <div className="flex justify-end mb-2">
+        <Button
+          type="button"
+          variant="default"
+          className="gap-2"
+          onClick={() => setScopeImportOpen(true)}
+        >
+          <FileUp size={16} />
+          New project from scope
+        </Button>
+      </div>
       <div className="space-y-3">
         {projects.map((project, index) => (
           <AnimatedCard
@@ -116,7 +154,12 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
                 <FolderKanban size={20} />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-semibold mb-2 truncate">{project.name}</h3>
+                <h3 className="font-semibold mb-1 truncate">{project.name}</h3>
+                {project.summary?.trim() ? (
+                  <p className="text-xs text-white/55 line-clamp-2 mb-2">
+                    {truncateText(project.summary.trim(), 200)}
+                  </p>
+                ) : null}
                 <div
                   className="mb-2 flex items-center gap-2"
                   onClick={(e) => e.stopPropagation()}
@@ -193,6 +236,16 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
         onSaved={() => {
           triggerAppToast({ message: 'Project updated' })
           loadProjects()
+        }}
+      />
+      <ProjectScopeImportModal
+        isOpen={scopeImportOpen}
+        userId={userId}
+        onClose={() => setScopeImportOpen(false)}
+        onCreated={() => {
+          triggerAppDataRefresh()
+          triggerAppToast({ message: 'Project created from scope' })
+          void loadProjects()
         }}
       />
     </>

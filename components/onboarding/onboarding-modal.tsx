@@ -3,15 +3,17 @@
 import { useEffect, useState } from 'react'
 import { GlassPanel } from '@/components/layout/glass-panel'
 import { Button } from '@/components/ui/button'
-import { X, Building2, User, FolderKanban } from 'lucide-react'
+import { X, Building2, User, FolderKanban, FileUp } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { ProjectTemplateSelector } from './project-template-selector'
 import { BusinessCreateForm, ContactCreateForm } from './business-contact-forms'
 import { ProjectCreateForm } from './project-create-form'
+import { ProjectScopeImportFlow } from '@/components/projects/project-scope-import-flow'
 import { useAuthContext } from '@/contexts/auth-context'
 import { cloneProject } from '@/services/projects'
 import { triggerAppDataRefresh } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
+import { openAlertDialog } from '@/lib/events/confirm-dialog'
 import type { Project } from '@/types/database'
 
 interface OnboardingModalProps {
@@ -24,7 +26,13 @@ interface OnboardingModalProps {
   initialStep?: OnboardingStep
 }
 
-export type OnboardingStep = 'select' | 'business' | 'contact' | 'project' | 'project-template'
+export type OnboardingStep =
+  | 'select'
+  | 'business'
+  | 'contact'
+  | 'project'
+  | 'project-template'
+  | 'project-scope-import'
 
 export function OnboardingModal({
   isOpen,
@@ -88,11 +96,17 @@ export function OnboardingModal({
         setStep('select')
       } else {
         const message = !result.success ? result.error : 'Failed to create project'
-        alert(`Failed to create project: ${message}`)
+        await openAlertDialog({
+          title: 'Create project failed',
+          message: `Failed to create project: ${message}`,
+        })
       }
     } catch (error) {
       console.error('Failed to clone project:', error)
-      alert('Failed to create project from template')
+      await openAlertDialog({
+        title: 'Create project failed',
+        message: 'Failed to create project from template',
+      })
     }
   }
 
@@ -106,13 +120,24 @@ export function OnboardingModal({
     contact: 'Add Contact',
     project: 'Add Project',
     'project-template': 'Add Project',
+    'project-scope-import': 'New project from scope',
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4',
+        step !== 'project-scope-import' && 'backdrop-blur-sm'
+      )}
+    >
       <GlassPanel
-        className="relative w-full max-w-md p-6 shadow-depth"
-        variant="strong"
+        className={cn(
+          'relative w-full p-6 shadow-depth',
+          step === 'project-scope-import'
+            ? 'max-w-lg max-h-[90vh] overflow-y-auto'
+            : 'max-w-md'
+        )}
+        variant={step === 'project-scope-import' ? 'solid' : 'strong'}
       >
         <button
           onClick={onClose}
@@ -182,6 +207,25 @@ export function OnboardingModal({
                 </p>
               </div>
             </button>
+
+            <button
+              onClick={() => setStep('project-scope-import')}
+              className={cn(
+                'w-full flex items-center gap-4 p-4 rounded-lg',
+                'glass hover:glass-strong transition-all card-hover',
+                'text-left animate-card-in-delay-3'
+              )}
+            >
+              <div className="p-2 rounded-lg bg-white/10 icon-bounce">
+                <FileUp size={24} />
+              </div>
+              <div>
+              <h3 className="font-semibold mb-1">New project from scope</h3>
+                <p className="text-sm text-white/60">
+                  Import a scope and create a project
+                </p>
+              </div>
+            </button>
           </div>
         )}
 
@@ -190,7 +234,24 @@ export function OnboardingModal({
             userId={user.uid}
             onSelectTemplate={handleTemplateSelect}
             onCreateNew={handleProjectCreateNew}
+            onImportFromScope={() => setStep('project-scope-import')}
             onCancel={handleBack}
+          />
+        )}
+
+        {step === 'project-scope-import' && user && (
+          <ProjectScopeImportFlow
+            userId={user.uid}
+            onCancel={() => setStep('project-template')}
+            onSuccess={(projectId) => {
+              triggerAppDataRefresh()
+              triggerAppToast({
+                message: 'Project created from scope',
+              })
+              onProjectCreated?.(projectId)
+              onClose()
+              setStep('select')
+            }}
           />
         )}
 

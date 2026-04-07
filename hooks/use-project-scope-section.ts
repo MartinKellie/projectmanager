@@ -11,6 +11,7 @@ import { generateTasksFromScope } from '@/services/scope-task-generator'
 import type { Project } from '@/types/database'
 import type { ScopeTaskGroupKey } from '@/lib/scope-task-grouping'
 import { MAX_SCOPE_CHARS } from '@/lib/constants/scope-limits'
+import { openConfirmDialog } from '@/lib/events/confirm-dialog'
 
 export function useProjectScopeSection(
   userId: string,
@@ -133,9 +134,13 @@ export function useProjectScopeSection(
       setError('Paste or import scope, then save — or generate using saved scope.')
       return
     }
-    const confirmed = window.confirm(
-      'Full reset will remove existing backlog tasks for this project (except surfaced today actions) and rebuild from scope. Continue?'
-    )
+    const confirmed = await openConfirmDialog({
+      title: 'Full reset backlog?',
+      message:
+        'This removes existing backlog tasks for this project (except surfaced today actions) and rebuilds from scope.',
+      confirmLabel: 'Full reset',
+      danger: true,
+    })
     if (!confirmed) return
 
     setGenerating(true)

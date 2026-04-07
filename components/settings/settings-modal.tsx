@@ -8,6 +8,7 @@ import { useAuthContext } from '@/contexts/auth-context'
 import { resetUserData } from '@/services/data-reset'
 import { triggerAppDataRefresh } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
+import { openAlertDialog, openConfirmDialog } from '@/lib/events/confirm-dialog'
 import { PomodoroSettings } from './pomodoro-settings'
 import { X } from 'lucide-react'
 
@@ -25,9 +26,13 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   async function handleResetUserData() {
     if (!user) return
     if (resetConfirmText.trim() !== 'RESET') return
-    const confirmed = window.confirm(
-      'This permanently deletes all your businesses, contacts, projects, actions, and planning history. Continue?'
-    )
+    const confirmed = await openConfirmDialog({
+      title: 'Reset all data?',
+      message:
+        'This permanently deletes all your businesses, contacts, projects, actions, and planning history. Continue?',
+      confirmLabel: 'Reset data',
+      danger: true,
+    })
     if (!confirmed) return
 
     setIsResettingData(true)
@@ -35,7 +40,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setIsResettingData(false)
 
     if (!result.success) {
-      window.alert(result.error || 'Failed to reset your data')
+      await openAlertDialog({
+        title: 'Reset failed',
+        message: result.error || 'Failed to reset your data',
+      })
       return
     }
 

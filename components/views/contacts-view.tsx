@@ -6,6 +6,7 @@ import { getUserBusinesses } from '@/services/businesses'
 import { AnimatedCard } from '@/components/ui/animated-card'
 import { APP_DATA_REFRESH_EVENT } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
+import { openAlertDialog, openConfirmDialog } from '@/lib/events/confirm-dialog'
 import type { Contact, Business } from '@/types/database'
 import { User, Mail, Phone, Briefcase, Building2 } from 'lucide-react'
 import { ContactDetailModal } from '@/components/detail/contact-detail-modal'
@@ -44,11 +45,22 @@ export function ContactsView({ userId }: ContactsViewProps) {
   }, [userId, loadData])
 
   async function handleDeleteContact(contact: Contact) {
-    const confirmed = window.confirm(`Delete contact "${contact.firstName} ${contact.lastName}"?`)
+    const confirmed = await openConfirmDialog({
+      title: 'Delete contact',
+      message: `Delete contact "${contact.firstName} ${contact.lastName}"?`,
+      confirmLabel: 'Delete',
+      danger: true,
+    })
     if (!confirmed) return
 
     const result = await deleteContact(contact.id)
-    if (!result.success) return window.alert(result.error || 'Failed to delete contact')
+    if (!result.success) {
+      await openAlertDialog({
+        title: 'Delete failed',
+        message: result.error || 'Failed to delete contact',
+      })
+      return
+    }
 
     triggerAppToast({ message: 'Contact deleted' })
     loadData()

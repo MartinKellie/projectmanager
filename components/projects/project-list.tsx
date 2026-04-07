@@ -12,6 +12,7 @@ import { APP_DATA_REFRESH_EVENT } from '@/lib/events/data-refresh'
 import type { Business, Project } from '@/types/database'
 import { FolderKanban, Building2 } from 'lucide-react'
 import { formatRelativeTime } from '@/lib/utils/date'
+import { truncateText } from '@/lib/utils/truncate-text'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
 import { triggerAppToast } from '@/lib/events/toast'
 
@@ -163,6 +164,11 @@ export function ProjectList({ userId, onProjectOpen }: ProjectListProps) {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold mb-1 truncate">{project.name}</h3>
+                {project.summary?.trim() ? (
+                  <p className="text-xs text-white/55 line-clamp-2 mb-1.5">
+                    {truncateText(project.summary.trim(), 200)}
+                  </p>
+                ) : null}
                 <div className="flex items-center gap-2 text-xs text-white/60 mb-2">
                   <Building2 size={12} />
                   <span className="truncate">{project.clientName}</span>

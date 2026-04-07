@@ -19,6 +19,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/projects/$(projectId)).data.userId == 'shared'
     }
 
+    function isSharedUserDoc(docId) {
+      return signedIn() && docId == 'shared'
+    }
+
     match /businesses/{docId} {
       allow read: if signedIn()
       allow create: if isSharedOwner(request.resource.data)
@@ -90,6 +94,13 @@ service cloud.firestore {
         && projectOwner(resource.data.projectId)
         && projectOwner(request.resource.data.projectId)
       allow delete: if signedIn() && projectOwner(resource.data.projectId)
+    }
+
+    match /users/{docId} {
+      allow read: if signedIn()
+      allow create: if isSharedUserDoc(docId)
+      allow update: if isSharedUserDoc(docId)
+      allow delete: if isSharedUserDoc(docId)
     }
 
     match /{document=**} {

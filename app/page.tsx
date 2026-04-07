@@ -18,6 +18,7 @@ import { EditProjectModal } from '@/components/edit-forms/edit-project-modal'
 import { promptAndDeleteProject } from '@/components/projects/project-prompt-actions'
 import { getProject } from '@/services/projects'
 import type { Project } from '@/types/database'
+import { ConfirmDialogHost } from '@/components/ui/confirm-dialog-host'
 
 export default function HomePage() {
   const { user, loading, error } = useAuthContext()
@@ -56,6 +57,7 @@ export default function HomePage() {
           {toastMessage}
         </div>
       )}
+      <ConfirmDialogHost />
       <AppLayout
         leftColumn={
           <div className="p-4 h-full flex flex-col">

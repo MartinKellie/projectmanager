@@ -5,6 +5,7 @@ import { deleteBusiness, getUserBusinesses } from '@/services/businesses'
 import { AnimatedCard } from '@/components/ui/animated-card'
 import { APP_DATA_REFRESH_EVENT } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
+import { openAlertDialog, openConfirmDialog } from '@/lib/events/confirm-dialog'
 import type { Business } from '@/types/database'
 import { Building2, Globe, Briefcase } from 'lucide-react'
 import { BusinessDetailModal } from '@/components/detail/business-detail-modal'
@@ -37,11 +38,22 @@ export function BusinessesView({ userId }: BusinessesViewProps) {
   }, [userId, loadBusinesses])
 
   async function handleDeleteBusiness(business: Business) {
-    const confirmed = window.confirm(`Delete business "${business.name}"?`)
+    const confirmed = await openConfirmDialog({
+      title: 'Delete business',
+      message: `Delete business "${business.name}"?`,
+      confirmLabel: 'Delete',
+      danger: true,
+    })
     if (!confirmed) return
 
     const result = await deleteBusiness(business.id)
-    if (!result.success) return window.alert(result.error || 'Failed to delete business')
+    if (!result.success) {
+      await openAlertDialog({
+        title: 'Delete failed',
+        message: result.error || 'Failed to delete business',
+      })
+      return
+    }
 
     triggerAppToast({ message: 'Business deleted' })
     loadBusinesses()

@@ -14,6 +14,7 @@ interface ProjectTemplateSelectorProps {
   userId: string
   onSelectTemplate: (template: Project) => void
   onCreateNew: () => void
+  onImportFromScope?: () => void
   onCancel: () => void
 }
 
@@ -21,6 +22,7 @@ export function ProjectTemplateSelector({
   userId,
   onSelectTemplate,
   onCreateNew,
+  onImportFromScope,
   onCancel,
 }: ProjectTemplateSelectorProps) {
   const [projects, setProjects] = useState<Project[]>([])
@@ -164,9 +166,16 @@ export function ProjectTemplateSelector({
         <div className="text-center py-8">
           <FolderKanban size={48} className="mx-auto mb-4 text-white/40" />
           <p className="text-white/60 mb-4">No existing projects to use as templates</p>
-          <Button onClick={onCreateNew} variant="default">
-            Create New Project
-          </Button>
+          <div className="flex flex-col gap-2 items-stretch">
+            <Button onClick={onCreateNew} variant="default">
+              Create New Project
+            </Button>
+            {onImportFromScope ? (
+              <Button onClick={onImportFromScope} variant="outline" type="button">
+                New project from scope
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : (
         <>
@@ -211,7 +220,12 @@ export function ProjectTemplateSelector({
             })}
           </div>
 
-          <div className="pt-2 border-t border-white/10">
+          <div className="pt-2 border-t border-white/10 space-y-2">
+            {onImportFromScope ? (
+              <Button onClick={onImportFromScope} variant="outline" className="w-full" type="button">
+                New project from scope
+              </Button>
+            ) : null}
             <Button
               onClick={onCreateNew}
               variant="ghost"

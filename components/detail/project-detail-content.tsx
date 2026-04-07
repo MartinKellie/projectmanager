@@ -4,6 +4,7 @@ import type { Project } from '@/types/database'
 import { formatDate, formatRelativeTime } from '@/lib/utils/date'
 import { DetailFieldList, DetailFieldRow } from './detail-field-list'
 import { PlaceholderDetailSection } from './placeholder-detail-section'
+import { ProjectDetailPlanningSection } from './project-detail-planning-section'
 import { ProjectDetailScopeSection } from './project-detail-scope-section'
 
 interface ProjectDetailContentProps {
@@ -68,6 +69,8 @@ export function ProjectDetailContent({
           value={<code className="text-xs text-white/70">{project.id}</code>}
         />
       </DetailFieldList>
+
+      <ProjectDetailPlanningSection project={project} />
 
       <ProjectDetailScopeSection
         userId={userId}

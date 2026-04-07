@@ -11,6 +11,7 @@ import {
 } from '@/services/daily-plan-record'
 import type { PlanBias } from '@/types/database'
 import { cn } from '@/lib/utils/cn'
+import { openAlertDialog } from '@/lib/events/confirm-dialog'
 
 interface DailyStartupModalProps {
   isOpen: boolean
@@ -73,7 +74,10 @@ export function DailyStartupModal({ isOpen, userId, onComplete }: DailyStartupMo
       })
       if (!result.success) {
         console.error('Failed to save intent:', result.error)
-        alert(`Failed to save: ${result.error}`)
+        await openAlertDialog({
+          title: 'Save failed',
+          message: `Failed to save: ${result.error}`,
+        })
       }
 
       const recordResult = await upsertTodayPlanRecordDraftFromIntent(
@@ -83,7 +87,10 @@ export function DailyStartupModal({ isOpen, userId, onComplete }: DailyStartupMo
       if (!recordResult.success) console.warn('Failed to upsert daily plan record draft:', recordResult.error)
     } catch (error) {
       console.error('Error saving intent:', error)
-      alert(`Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      await openAlertDialog({
+        title: 'Save failed',
+        message: `Failed to save: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      })
     } finally {
       setLoading(false)
       onComplete()
