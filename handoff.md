@@ -3,7 +3,7 @@
 ## Current branch
 - **`business_client`** — create from latest `plan_my_day` (or continue here after the wrap-up commit).
 
-## Last closed work (`plan_my_day` → v0.2.8, commit `86c1fb5`)
+## Last closed work (`plan_my_day` → v0.2.8; tip matches `business_client`)
 - **Plan My Day**: `services/plan-my-day/` — planner composition, ranking, brief planning context (ISO + UK dates in Timescale), signals, tests.
 - **Project brief**: `services/project-brief/` — parse/update brief, Gemini + rules extraction, **combined extraction corpus** (project notes + desired outcome + composed brief body so budget/timescale are not missed), **Composer source notes** section for verbatim composer text, timescale date resolution (`resolve-timescale-dates.ts`, `extract-timescale-from-notes.ts`).
 - **Brief create UI**: `components/projects/project-brief-create-flow.tsx` / modal — fill + create paths merge extractions from full composer context.
