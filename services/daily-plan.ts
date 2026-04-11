@@ -10,7 +10,7 @@ import {
   dateToTimestamp,
 } from '@/lib/storage/firestore'
 import { getTodayDateString } from '@/lib/utils/date'
-import type { DailyPlan, PlanBias } from '@/types/database'
+import type { DailyPlan, DeterministicDailyPlanSnapshot, PlanBias } from '@/types/database'
 import type { ActionResponse } from '@/types/actions'
 import { syncTodayPlanRecordFromActions } from './daily-plan-record'
 
@@ -34,6 +34,7 @@ export async function createOrUpdateDailyPlan(
     anchorProjectId?: string | null
     proposedActionIds?: string[]
     finalActionIds?: string[]
+    deterministicPlan?: DeterministicDailyPlanSnapshot | null
   }
 ): Promise<ActionResponse<string>> {
   try {
@@ -57,6 +58,7 @@ export async function createOrUpdateDailyPlan(
           anchorProjectId: planData.anchorProjectId || null,
           proposedActionIds: planData.proposedActionIds || [],
           finalActionIds: planData.finalActionIds || [],
+          deterministicPlan: planData.deterministicPlan ?? null,
           updatedAt: now,
         },
         docId

@@ -49,7 +49,7 @@ function parseSections(scopeMarkdown: string): SectionBlock[] {
   return sections
 }
 
-function findBestMatchingSection(title: string, sections: SectionBlock[]): SectionBlock | null {
+function findBestMatchingSection(title: string, sections: SectionBlock[]): { section: SectionBlock | null; score: number } {
   const titleNorm = normaliseForMatch(title)
   const titleTokens = titleNorm.split(/\s+/).filter((t) => t.length > 2)
   let best: SectionBlock | null = null
@@ -65,11 +65,16 @@ function findBestMatchingSection(title: string, sections: SectionBlock[]): Secti
     if (score > bestScore) {
       best = section
       bestScore = score
+      continue
+    }
+    if (score === bestScore && best) {
+      const tieBreak = section.title.localeCompare(best.title, 'en', { sensitivity: 'base' })
+      if (tieBreak < 0) best = section
     }
   }
 
-  if (bestScore <= 0) return null
-  return best
+  if (bestScore <= 0) return { section: null, score: 0 }
+  return { section: best, score: bestScore }
 }
 
 function extractEligibleBullets(body: string): string[] {
@@ -115,6 +120,10 @@ export function planFromImportWorkstreams({
   const resolvedTitles = titles.slice(0, STRUCTURE_MAX_WORKSTREAMS)
   const sections = parseSections(scopeMarkdown)
   const workstreams: { title: string; tasks: string[] }[] = []
+  const sectionMatchMap: Record<string, string | null> = {}
+  const matchScores: Record<string, number> = {}
+  const selectedBullets: Record<string, string[]> = {}
+  const fallbackUsedPerWorkstream: Record<string, boolean> = {}
 
   for (const [index, rawTitle] of resolvedTitles.entries()) {
     const title = rawTitle.slice(0, 200)
@@ -124,12 +133,18 @@ export function planFromImportWorkstreams({
       continue
     }
 
-    const section = findBestMatchingSection(title, sections)
+    const sectionResult = findBestMatchingSection(title, sections)
+    const section = sectionResult.section
     const bullets = section ? extractEligibleBullets(section.body) : []
     const direct = bullets.map((t) => t.slice(0, 500))
     const fallback = fallbackTasksForWorkstream(title)
     const tasks = stableUnique([...direct, ...fallback]).slice(0, quota)
+    const selectedDirectCount = Math.min(direct.length, quota)
 
+    sectionMatchMap[title] = section?.title || null
+    matchScores[title] = sectionResult.score
+    selectedBullets[title] = direct.slice(0, selectedDirectCount)
+    fallbackUsedPerWorkstream[title] = selectedDirectCount < quota
     workstreams.push({ title, tasks })
   }
 
@@ -145,5 +160,11 @@ export function planFromImportWorkstreams({
       `What is the main risk for ${projectName}?`,
     ],
     structureConfidence: 0.7,
+    deterministicTrace: {
+      sectionMatchMap,
+      matchScores,
+      selectedBullets,
+      fallbackUsedPerWorkstream,
+    },
   }
 }

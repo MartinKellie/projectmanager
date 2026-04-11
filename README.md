@@ -55,6 +55,8 @@ The app uses `output: 'export'` (see `next.config.js`), so builds output to **`o
 
 **`next start` is not supported** with static export — use `npm start` / `npm run preview` after building, or Firebase Hosting.
 
+**Version label note:** the app footer version (`NEXT_PUBLIC_APP_VERSION`) is injected at build time from `package.json`. If you deploy with stale `out/`, the UI can show an older version (for example `0.2.7` while code is `0.2.8`). Prefer `npm run deploy:hosting` so build + deploy happen together.
+
 **Unstyled UI or white page:** ensure the server’s document root is **`out/`**, not the repo root (otherwise `/_next/static/...` will 404). In the Network tab, `/_next/static/css/*.css` and `/_next/static/chunks/...` should return **200** as CSS/JS, not HTML. If CSS returns HTML, Firebase often rewrote `index.html` because `out/_next` was missing — rebuild and redeploy. Do not open `out/index.html` via `file://`.
 
 ### Cursor preview works, but your browser cannot reach it

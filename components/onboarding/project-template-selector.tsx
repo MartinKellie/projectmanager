@@ -14,7 +14,7 @@ interface ProjectTemplateSelectorProps {
   userId: string
   onSelectTemplate: (template: Project) => void
   onCreateNew: () => void
-  onImportFromScope?: () => void
+  onCreateFromBrief?: () => void
   onCancel: () => void
 }
 
@@ -22,7 +22,7 @@ export function ProjectTemplateSelector({
   userId,
   onSelectTemplate,
   onCreateNew,
-  onImportFromScope,
+  onCreateFromBrief,
   onCancel,
 }: ProjectTemplateSelectorProps) {
   const [projects, setProjects] = useState<Project[]>([])
@@ -170,9 +170,9 @@ export function ProjectTemplateSelector({
             <Button onClick={onCreateNew} variant="default">
               Create New Project
             </Button>
-            {onImportFromScope ? (
-              <Button onClick={onImportFromScope} variant="outline" type="button">
-                New project from scope
+            {onCreateFromBrief ? (
+              <Button onClick={onCreateFromBrief} variant="outline" type="button">
+                New project from brief
               </Button>
             ) : null}
           </div>
@@ -221,9 +221,9 @@ export function ProjectTemplateSelector({
           </div>
 
           <div className="pt-2 border-t border-white/10 space-y-2">
-            {onImportFromScope ? (
-              <Button onClick={onImportFromScope} variant="outline" className="w-full" type="button">
-                New project from scope
+            {onCreateFromBrief ? (
+              <Button onClick={onCreateFromBrief} variant="outline" className="w-full" type="button">
+                New project from brief
               </Button>
             ) : null}
             <Button

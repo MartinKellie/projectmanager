@@ -13,6 +13,7 @@ import {
   createAction,
   completeAction,
   updateAction,
+  surfaceActionsForDailyPlan,
 } from '@/services/actions'
 import {
   approveTodayPlanRecord,
@@ -24,6 +25,10 @@ import {
   upsertTodayPlanRecordDraftFromIntent,
 } from '@/services/daily-plan-record'
 import { generateDailyPlan } from '@/services/planner'
+import { getUserProjects } from '@/services/projects'
+import { initialDeterministicSnapshot } from '@/services/plan-my-day/continue-plan'
+import { continueDeterministicDailyPlan } from '@/services/plan-my-day/continue-flow'
+import { SCOPE_TASK_GROUPS } from '@/lib/scope-task-grouping'
 import { useAuthContext } from '@/contexts/auth-context'
 import type {
   DailyIntent,
@@ -32,18 +37,28 @@ import type {
   DailyPlanRecord,
   Action,
   PlanBias,
+  PlanInterventionSummary,
+  PlanReasonLabel,
+  Project,
 } from '@/types/database'
 import { ArrowDown, ArrowUp, Sparkles, Target, Trash2, MessageSquare, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { anchorPillClassName, planReasonLabelPillClassName } from '@/lib/plan-reason-label-styles'
 import { partitionTodayFocusActions } from '@/lib/today-focus-partition'
 import { TodayFocusActionsSection } from '@/components/focus/today-focus-actions-section'
+import { FocusHubDualIngestionStrip } from '@/components/focus/focus-hub-dual-ingestion-strip'
 import { useSettings } from '@/contexts/settings-context'
 import { openAlertDialog } from '@/lib/events/confirm-dialog'
 
 interface DraftPlanAction {
+  id?: string
   text: string
   projectId: string | null
+  projectName?: string
+  workstreamName?: string | null
   rationale?: string
+  planReasonLabel?: PlanReasonLabel
+  isAnchor?: boolean
 }
 
 interface DraftPlan {
@@ -51,6 +66,9 @@ interface DraftPlan {
   tensionCallouts: string[]
   anchorProjectId: string | null
   plannerContext: DailyPlanPlannerContext | null
+  intervention?: PlanInterventionSummary | null
+  totalCandidatesEvaluated?: number
+  planSummaryLines?: string[]
 }
 
 function orderTodayActionsByRecord(
@@ -91,6 +109,7 @@ export function TodayFocus({
   const [plan, setPlan] = useState<DailyPlan | null>(null)
   const [planRecord, setPlanRecord] = useState<DailyPlanRecord | null>(null)
   const [actions, setActions] = useState<Action[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
   const [suppressedActions, setSuppressedActions] = useState<Action[]>([])
   const [dismissedSuppressed, setDismissedSuppressed] = useState<Set<string>>(new Set())
   const [showStartupModal, setShowStartupModal] = useState(false)
@@ -107,12 +126,46 @@ export function TodayFocus({
   const [syncWarning, setSyncWarning] = useState<string | null>(null)
   const [draftPreparedMs, setDraftPreparedMs] = useState<number | null>(null)
   const [draftPreparedSource, setDraftPreparedSource] = useState<'manual' | 'auto'>('manual')
+  const [continuing, setContinuing] = useState(false)
   const planningStartedAtRef = useRef<number | null>(null)
 
-  const { focus: focusActions, queued: queuedActions } = useMemo(
-    () => partitionTodayFocusActions(actions),
-    [actions]
+  const { focus: focusActions, queued: queuedActions, completedToday: completedTodayActions } =
+    useMemo(() => partitionTodayFocusActions(actions), [actions])
+
+  const projectById = useMemo(
+    () => new Map(projects.map((p) => [p.id, p])),
+    [projects]
   )
+
+  const actionPlanEnrichment = useMemo(() => {
+    const labels = new Map<string, PlanReasonLabel>()
+    const ctx = new Map<string, { projectName: string; workstreamName: string | null }>()
+    let anchorId: string | null = null
+    const snap = plan?.deterministicPlan?.tasks
+    if (snap?.length) {
+      for (const t of snap) {
+        labels.set(t.actionId, t.planReasonLabel)
+        if (t.projectName) {
+          ctx.set(t.actionId, {
+            projectName: t.projectName,
+            workstreamName: t.workstreamName ?? null,
+          })
+        }
+        if (t.isAnchor) anchorId = t.actionId
+      }
+      return { labels, ctx, anchorId }
+    }
+    for (const a of actions) {
+      if (!a.projectId) continue
+      const p = projectById.get(a.projectId)
+      if (!p) continue
+      const ws = a.scopeGroup
+        ? SCOPE_TASK_GROUPS.find((g) => g.key === a.scopeGroup)?.label ?? null
+        : null
+      ctx.set(a.id, { projectName: p.name, workstreamName: ws })
+    }
+    return { labels, ctx, anchorId }
+  }, [plan, actions, projectById])
 
   const loadData = useCallback(async () => {
     if (!user) return
@@ -123,7 +176,14 @@ export function TodayFocus({
       const timeoutPromise = new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error('Request timed out while loading today data')), 12000)
       })
-      const [intentResult, planResult, actionsResult, recordResult, suppressedResult] = await Promise.race([
+      const [
+        intentResult,
+        planResult,
+        actionsResult,
+        recordResult,
+        suppressedResult,
+        projectsResult,
+      ] = await Promise.race([
         Promise.all([
           getTodayIntent(user.uid),
           getTodayPlan(user.uid),
@@ -132,6 +192,7 @@ export function TodayFocus({
           }),
           getTodayPlanRecord(user.uid),
           getSuppressedCarryoverActions(user.uid),
+          getUserProjects(user.uid),
         ]),
         timeoutPromise,
       ])
@@ -171,6 +232,12 @@ export function TodayFocus({
         setLoadError((prev) => prev || suppressedResult.error || 'Failed to load suppressed actions')
       } else {
         setSuppressedActions(suppressedResult.data)
+      }
+
+      if (projectsResult.success) {
+        setProjects(projectsResult.data ?? [])
+      } else {
+        console.warn('Failed to load projects for today focus:', projectsResult.error)
       }
     } catch (error) {
       console.error('Failed to load focus data:', error)
@@ -212,6 +279,9 @@ export function TodayFocus({
       proposedActions: result.data.proposedActions,
       tensionCallouts: result.data.tensionCallouts || [],
       anchorProjectId: result.data.anchorProjectId || null,
+      intervention: result.data.intervention ?? null,
+      totalCandidatesEvaluated: result.data.deterministicMeta?.totalCandidatesEvaluated,
+      planSummaryLines: result.data.planSummaryLines,
       plannerContext: {
         summary: [
           result.data.anchorRationale ? `Focus: ${result.data.anchorRationale}` : '',
@@ -224,12 +294,18 @@ export function TodayFocus({
           intent?.intentText ? `Intent: ${intent.intentText}` : '',
           `Bias: ${(intent?.planBias || 'balanced').replace('-', ' ')}`,
           intent?.protectDeepWork ? 'Deep work protected' : '',
+          result.data.deterministicMeta
+            ? `Planner: deterministic ${result.data.deterministicMeta.version}`
+            : '',
         ].filter(Boolean),
         planningFactors: (result.data.tensionCallouts || []).slice(0, 5),
         selectionBasis: [
           result.data.anchorRationale ? `Anchor: ${result.data.anchorRationale}` : 'Balanced action mix',
           `Proposed actions: ${result.data.proposedActions?.length || 0}`,
-        ],
+          result.data.deterministicMeta
+            ? `Candidates evaluated: ${result.data.deterministicMeta.totalCandidatesEvaluated}`
+            : '',
+        ].filter(Boolean),
         generationMeta: {
           source,
           generatedAt: new Date().toISOString(),
@@ -266,28 +342,64 @@ export function TodayFocus({
     if (!user || !draftPlan) return
     setApplyingDraft(true)
     try {
-      // Create actions from proposed plan
-      const createdActions = await Promise.all(
-        draftPlan.proposedActions.map((proposed) =>
-          createAction(user.uid, {
-            text: proposed.text,
-            projectId: proposed.projectId,
-          })
-        )
-      )
-
-      const actionIds = createdActions
-        .filter((r) => r.success)
-        .map((r) => r.data!)
-
-      // Save plan
       const planBias = intent?.planBias || 'balanced'
-      await createOrUpdateDailyPlan(user.uid, {
-        planBias,
-        anchorProjectId: draftPlan.anchorProjectId,
-        proposedActionIds: actionIds,
-        finalActionIds: actionIds,
-      })
+      const useDeterministic =
+        draftPlan.proposedActions.length > 0 &&
+        draftPlan.proposedActions.every((p) => Boolean(p.id))
+
+      let actionIds: string[] = []
+
+      if (useDeterministic) {
+        actionIds = draftPlan.proposedActions.map((p) => p.id!)
+        const surfaceResult = await surfaceActionsForDailyPlan(user.uid, actionIds)
+        if (!surfaceResult.success) {
+          await openAlertDialog({
+            title: 'Plan save failed',
+            message: surfaceResult.error || 'Could not surface plan actions',
+          })
+          return
+        }
+
+        const deterministicPlan = initialDeterministicSnapshot({
+          intentText: intent?.intentText || '',
+          proposed: draftPlan.proposedActions.map((p, i) => ({
+            id: p.id!,
+            planReasonLabel: p.planReasonLabel ?? 'Focus',
+            isAnchor: i === 0,
+            projectName: p.projectName,
+            workstreamName: p.workstreamName ?? null,
+          })),
+          intervention: draftPlan.intervention ?? undefined,
+          totalCandidatesEvaluated:
+            draftPlan.totalCandidatesEvaluated ?? draftPlan.proposedActions.length,
+        })
+
+        await createOrUpdateDailyPlan(user.uid, {
+          planBias,
+          anchorProjectId: draftPlan.anchorProjectId,
+          proposedActionIds: actionIds,
+          finalActionIds: actionIds,
+          deterministicPlan,
+        })
+      } else {
+        const createdActions = await Promise.all(
+          draftPlan.proposedActions.map((proposed) =>
+            createAction(user.uid, {
+              text: proposed.text,
+              projectId: proposed.projectId,
+            })
+          )
+        )
+
+        actionIds = createdActions.filter((r) => r.success).map((r) => r.data!)
+
+        await createOrUpdateDailyPlan(user.uid, {
+          planBias,
+          anchorProjectId: draftPlan.anchorProjectId,
+          proposedActionIds: actionIds,
+          finalActionIds: actionIds,
+        })
+      }
 
       const approvalResult = await approveTodayPlanRecord(
         user.uid,
@@ -306,14 +418,12 @@ export function TodayFocus({
         }
       }
 
-      // Reload data
       await loadData()
 
-      // Add AI message with plan
       setConversationMessages([
         {
           role: 'ai',
-          text: `I've created ${draftPlan.proposedActions.length} actions for today:\n\n${draftPlan.proposedActions.map((a, i) => `${i + 1}. ${a.text}\n   ${a.rationale || 'Planned action'}`).join('\n\n')}${draftPlan.tensionCallouts.length > 0 ? `\n\nNote: ${draftPlan.tensionCallouts.join(' ')}` : ''}`,
+          text: `I've lined up ${draftPlan.proposedActions.length} task(s) for today:\n\n${draftPlan.proposedActions.map((a, i) => `${i + 1}. ${a.text}${a.planReasonLabel ? ` [${a.planReasonLabel}]` : ''}\n   ${a.rationale || 'Planned action'}`).join('\n\n')}${draftPlan.tensionCallouts.length > 0 ? `\n\nNote: ${draftPlan.tensionCallouts.join(' ')}` : ''}`,
         },
       ])
       setDraftPlan(null)
@@ -325,6 +435,39 @@ export function TodayFocus({
       })
     } finally {
       setApplyingDraft(false)
+    }
+  }
+
+  const handleContinuePlan = async () => {
+    if (!user) return
+    setContinuing(true)
+    try {
+      const result = await continueDeterministicDailyPlan(user.uid)
+      if (!result.success) {
+        if (result.error === 'stale_write_conflict') await handleStaleConflict()
+        else {
+          await openAlertDialog({
+            title: 'What next?',
+            message: result.error || 'Could not update the plan.',
+          })
+        }
+        return
+      }
+      if (result.data?.message && !result.data.inserted) {
+        await openAlertDialog({
+          title: 'What next?',
+          message: result.data.message,
+        })
+      }
+      await loadData()
+    } catch (error) {
+      console.error('Continue plan failed:', error)
+      await openAlertDialog({
+        title: 'What next?',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      })
+    } finally {
+      setContinuing(false)
     }
   }
 
@@ -342,7 +485,9 @@ export function TodayFocus({
   function handleDraftRemove(index: number) {
     setDraftPlan((prev) => {
       if (!prev) return prev
-      const next = prev.proposedActions.filter((_, i) => i !== index)
+      const next = prev.proposedActions
+        .filter((_, i) => i !== index)
+        .map((a, i) => ({ ...a, isAnchor: i === 0 }))
       return { ...prev, proposedActions: next }
     })
   }
@@ -356,7 +501,8 @@ export function TodayFocus({
       const current = next[index]
       next[index] = next[targetIndex]
       next[targetIndex] = current
-      return { ...prev, proposedActions: next }
+      const relabelled = next.map((a, i) => ({ ...a, isAnchor: i === 0 }))
+      return { ...prev, proposedActions: relabelled }
     })
   }
 
@@ -740,15 +886,52 @@ export function TodayFocus({
         </Button>
       )}
 
+      <FocusHubDualIngestionStrip />
+
+      {plan?.deterministicPlan &&
+      planRecord?.status === 'approved' &&
+      !draftPlan ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full gap-2"
+          disabled={continuing}
+          onClick={() => void handleContinuePlan()}
+        >
+          <MessageSquare size={18} />
+          {continuing ? 'Working…' : 'What next?'}
+        </Button>
+      ) : null}
+
       {draftPlan ? (
         <AnimatedCard index={1}>
           <h3 className="font-semibold mb-3 flex items-center gap-2">
             <Sparkles size={18} />
             Review draft plan
           </h3>
+          {draftPlan.intervention?.hasIntervention && draftPlan.intervention.message ? (
+            <p className="mb-3 rounded-md border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100/95">
+              {draftPlan.intervention.message}
+            </p>
+          ) : null}
+          {draftPlan.planSummaryLines && draftPlan.planSummaryLines.length > 0 ? (
+            <ul className="mb-3 list-inside list-disc space-y-1 rounded-md border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-50/95">
+              {draftPlan.planSummaryLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
           <div className="space-y-2">
             {draftPlan.proposedActions.map((action, index) => (
-              <div key={`${action.text}-${index}`} className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+              <div
+                key={action.id ?? `draft-${index}`}
+                className={cn(
+                  'rounded-lg border bg-white/[0.02] p-2',
+                  action.isAnchor
+                    ? 'border-emerald-400/45 ring-1 ring-emerald-500/20'
+                    : 'border-white/10'
+                )}
+              >
                 <div className="mb-1 flex items-center gap-1">
                   <Button
                     type="button"
@@ -783,12 +966,28 @@ export function TodayFocus({
                     <Trash2 size={14} />
                   </Button>
                 </div>
+                {action.projectName || action.workstreamName ? (
+                  <p className="mb-1 text-[11px] text-white/50">
+                    {action.projectName ?? 'Project'}
+                    {action.workstreamName ? ` — ${action.workstreamName}` : ''}
+                  </p>
+                ) : null}
                 <input
                   type="text"
                   value={action.text}
                   onChange={(e) => handleDraftTextChange(index, e.target.value)}
                   className="w-full rounded-md border border-white/10 bg-black/20 px-2 py-1 text-sm text-white/90 focus:outline-none focus:ring-2 focus:ring-white/20"
                 />
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {action.planReasonLabel ? (
+                    <span className={planReasonLabelPillClassName(action.planReasonLabel)}>
+                      {action.planReasonLabel}
+                    </span>
+                  ) : null}
+                  {action.isAnchor ? (
+                    <span className={anchorPillClassName()}>Anchor</span>
+                  ) : null}
+                </div>
                 {action.rationale ? (
                   <p className="mt-1 text-xs text-white/55">{action.rationale}</p>
                 ) : null}
@@ -882,15 +1081,27 @@ export function TodayFocus({
         </AnimatedCard>
       ) : null}
 
+      {plan?.deterministicPlan?.intervention?.hasIntervention &&
+      plan.deterministicPlan.intervention.message &&
+      planRecord?.status === 'approved' ? (
+        <GlassPanel className="border-white/10">
+          <p className="text-xs text-white/70">{plan.deterministicPlan.intervention.message}</p>
+        </GlassPanel>
+      ) : null}
+
       <TodayFocusActionsSection
         focusActions={focusActions}
         queuedActions={queuedActions}
+        completedTodayActions={completedTodayActions}
         hasAnyToday={actions.length > 0}
         onComplete={handleCompleteAction}
         onMoveUp={handleMoveActionUp}
         onMoveDown={handleMoveActionDown}
         onMoveAcross={handleMoveActionAcross}
         onReorderDrop={handleReorderDrop}
+        planLabelByActionId={actionPlanEnrichment.labels}
+        displayContextByActionId={actionPlanEnrichment.ctx}
+        anchorActionId={actionPlanEnrichment.anchorId}
       />
 
       {suppressedActions.filter((a) => !dismissedSuppressed.has(a.id)).length > 0 ? (

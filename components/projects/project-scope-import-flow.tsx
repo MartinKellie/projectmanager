@@ -3,27 +3,31 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { getUserBusinesses } from '@/services/businesses'
+import { getProject } from '@/services/projects'
 import { extractScopeProjectDraft } from '@/services/scope-project-extract'
-import { createProjectFromScopeImport } from '@/services/scope-import-create'
+import { applyScopeImportToExistingProject } from '@/services/scope-import-create'
 import type { Business, FieldOrigin, ProjectPhase, ProjectType } from '@/types/database'
 import type { ExtractedProjectDraft } from '@/types/scope-project-import'
 import { triggerAppToast } from '@/lib/events/toast'
 import { ProjectScopeImportReviewPanel } from '@/components/projects/project-scope-import-review-panel'
 import { ScopeImportUpload } from '@/components/projects/project-scope-import-upload'
 import {
-  draftToScopeImportForm,
   emptyScopeImportForm,
   initialFieldOrigins,
+  mergeExtractedScopeFormWithProject,
   planningProfileFromType,
 } from '@/components/projects/project-scope-import-helpers'
 import type { ScopeImportFormValues } from '@/components/projects/project-scope-import-fields'
 
 export function ProjectScopeImportFlow({
   userId,
+  projectId,
   onCancel,
   onSuccess,
 }: {
   userId: string
+  /** Target project (must already exist — created from a brief or otherwise). */
+  projectId: string
   onCancel: () => void
   onSuccess: (projectId: string) => void
 }) {
@@ -85,6 +89,8 @@ export function ProjectScopeImportFlow({
       const text = await file.text()
       setRawScope(text)
       setFileName(file.name)
+      const existingRes = await getProject(projectId)
+      const existingProject = existingRes.success ? existingRes.data : null
       const result = await extractScopeProjectDraft(text)
       if (!result.success) {
         setError(result.error || 'Extraction failed')
@@ -94,7 +100,7 @@ export function ProjectScopeImportFlow({
       }
       const { draft: d, source } = result.data
       setDraft(d)
-      setValues(draftToScopeImportForm(d))
+      setValues(mergeExtractedScopeFormWithProject(d, text, existingProject))
       setCustomWorkstreamMode(false)
       setFieldOrigin(initialFieldOrigins(d))
       setEditedKeys(new Set())
@@ -124,7 +130,7 @@ export function ProjectScopeImportFlow({
     const resolvedClient =
       values.clientName.trim() || selectedBusiness?.name || 'Personal'
 
-    const result = await createProjectFromScopeImport({
+    const result = await applyScopeImportToExistingProject(projectId, {
       userId,
       businessId: values.businessId || null,
       name: values.title.trim(),
@@ -150,11 +156,11 @@ export function ProjectScopeImportFlow({
 
     if (!result.success) {
       setSaving(false)
-      setError(result.error || 'Failed to create project')
+      setError(result.error || 'Failed to save scope')
       return
     }
 
-    const { projectId, structureError } = result.data
+    const { structureError } = result.data
     if (structureError) {
       triggerAppToast({
         message: `Project saved; starter structure was not generated: ${structureError}`,
@@ -189,7 +195,10 @@ export function ProjectScopeImportFlow({
           setCustomWorkstreamMode={setCustomWorkstreamMode}
         />
       ) : (
-        <p className="text-sm text-white/55">Upload a scope file to review extracted fields.</p>
+        <p className="text-sm text-white/55">
+          Upload a <code className="text-white/65">scope.md</code> file to review extracted fields. The
+          project already exists — this attaches scope to it.
+        </p>
       )}
 
       {error ? <p className="text-xs text-red-300">{error}</p> : null}

@@ -82,6 +82,10 @@ function heuristicExtract(scopeMarkdown: string): ExtractedProjectDraft {
     const rest = scopeMarkdown.slice(bodyStart + 1).trim()
     const para = rest.split(/\n\n+/)[0] || rest
     summary = para.replace(/^[-*]\s+/gm, '').trim().slice(0, 2000)
+  } else {
+    // Single-line or no body: still produce a summary so import review can save (e.g. `# Title` only).
+    const stripped = scopeMarkdown.replace(/^#\s+/, '').trim()
+    summary = stripped.slice(0, 2000)
   }
 
   const desiredOutcome = heuristicDesiredOutcome(scopeMarkdown, summary)

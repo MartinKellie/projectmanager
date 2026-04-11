@@ -136,10 +136,12 @@ export async function getTodayActions(
     const actions = await getDocuments<Action>(actionsCollection, [
       where('userId', '==', userId),
       where('surfacedToday', '==', true),
-      where('status', '==', 'active'),
     ])
-    actions.sort((a, b) => a.orderIndex - b.orderIndex)
-    return { success: true, data: actions }
+    const today = actions.filter(
+      (a) => a.status === 'active' || a.status === 'completed'
+    )
+    today.sort((a, b) => a.orderIndex - b.orderIndex)
+    return { success: true, data: today }
   } catch (error) {
     return {
       success: false,
@@ -470,7 +472,8 @@ export async function completeAction(actionId: string, projectId?: string | null
     await updateDocument(actionsCollection, actionId, {
       status: 'completed',
       completedAt: now,
-      surfacedToday: false,
+      // Keep surfaced today so the row stays visible (styled as done) until the day rolls over.
+      surfacedToday: true,
     })
 
     // Update project lastTouchedAt if project-bound
@@ -494,6 +497,35 @@ export async function completeAction(actionId: string, projectId?: string | null
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to complete action',
+    }
+  }
+}
+
+/**
+ * Surface ordered actions for today’s plan (deterministic Plan My Day).
+ * Sets `surfacedToday` and `orderIndex` in list order.
+ */
+export async function surfaceActionsForDailyPlan(
+  userId: string,
+  orderedActionIds: string[]
+): Promise<ActionResponse<void>> {
+  try {
+    for (let i = 0; i < orderedActionIds.length; i++) {
+      const id = orderedActionIds[i]
+      const action = await getDocument<Action>(actionsCollection, id)
+      if (!action || action.userId !== userId) {
+        return { success: false, error: 'One or more actions are invalid for this user' }
+      }
+      await updateDocument(actionsCollection, id, {
+        surfacedToday: true,
+        orderIndex: i,
+      })
+    }
+    return { success: true, data: undefined }
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to surface plan actions',
     }
   }
 }

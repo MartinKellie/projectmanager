@@ -10,6 +10,12 @@ import {
   DEFAULT_IMPORT_WORKSTREAMS,
   resolveImportWorkstreamsForCreate,
 } from '@/services/scope-import-create'
+import {
+  buildQualitySignals,
+  buildTaskHash,
+  buildWorkstreamHash,
+  classifyFailureLayer,
+} from '@/services/scope-import/diagnostics'
 
 test('computeTaskQuota follows expected distribution', () => {
   assert.deepEqual(computeTaskQuota(3, 15), [3, 3, 3])
@@ -130,6 +136,13 @@ test('resolveDeterministicWorkstreamsFromScope is stable over 500 runs', () => {
   for (const out of outputs) {
     assert.equal(JSON.stringify(out), first)
   }
+
+  const firstScopeHash = outputs[0]?.trace.sourceHash || null
+  const firstWorkstreamHash = buildWorkstreamHash(outputs[0]?.titles || [])
+  for (const out of outputs) {
+    assert.equal(out.trace.sourceHash, firstScopeHash)
+    assert.equal(buildWorkstreamHash(out.titles), firstWorkstreamHash)
+  }
 })
 
 test('buildStructurePlan default mode stays deterministic when chips are empty', async () => {
@@ -149,4 +162,90 @@ Some free text without clear headings.
     plan.workstreams.map((w) => w.title),
     ['Planning', 'Delivery', 'Validation', 'Launch']
   )
+})
+
+test('buildStructurePlan task hash is stable over 500 runs', async () => {
+  const scope = `# Stable task hash
+
+## Delivery
+- Build API endpoints
+- Validate payload formats
+
+## Validation
+- Run acceptance tests
+`
+  const taskHashes = await Promise.all(
+    Array.from({ length: 500 }, async () => {
+      const plan = await buildStructurePlan(scope, 'Stable', 'Summary', {
+        importCandidateWorkstreams: ['Delivery', 'Validation', 'Launch'],
+      })
+      return buildTaskHash(plan.workstreams)
+    })
+  )
+  const baseline = taskHashes[0]
+  for (const hash of taskHashes) {
+    assert.equal(hash, baseline)
+  }
+})
+
+test('planFromImportWorkstreams tie case is deterministic', async () => {
+  const scope = `# Tie case
+
+## API Integration
+- Define endpoint contracts
+
+## API Interface
+- Build client requests
+`
+
+  const planA = await buildStructurePlan(scope, 'Tie', 'Summary', {
+    importCandidateWorkstreams: ['API'],
+  })
+  const planB = await buildStructurePlan(scope, 'Tie', 'Summary', {
+    importCandidateWorkstreams: ['API'],
+  })
+
+  assert.deepEqual(planA.deterministicTrace?.sectionMatchMap, planB.deterministicTrace?.sectionMatchMap)
+  assert.deepEqual(planA.deterministicTrace?.matchScores, planB.deterministicTrace?.matchScores)
+})
+
+test('classifyFailureLayer returns stability', () => {
+  const result = classifyFailureLayer({
+    scopeHash: 'scope-a',
+    previousScopeHash: 'scope-a',
+    workstreamHash: 'new-workstream-hash',
+    previousWorkstreamHash: 'old-workstream-hash',
+    matchScores: { Delivery: 8 },
+  })
+  assert.equal(result, 'stability')
+})
+
+test('classifyFailureLayer returns correctness', () => {
+  const result = classifyFailureLayer({
+    scopeHash: 'scope-a',
+    previousScopeHash: 'scope-a',
+    workstreamHash: 'same-workstream-hash',
+    previousWorkstreamHash: 'same-workstream-hash',
+    matchScores: { Delivery: 1 },
+  })
+  assert.equal(result, 'correctness')
+})
+
+test('classifyFailureLayer returns quality', () => {
+  const qualitySignals = buildQualitySignals({
+    workstreams: [
+      { title: 'Planning', tasks: ['Define plan', 'Manage updates', 'Review dependencies'] },
+    ],
+    selectedBullets: {},
+    scopeMarkdown: '## Planning\n- Capture requirements',
+  })
+  const result = classifyFailureLayer({
+    scopeHash: 'scope-a',
+    previousScopeHash: 'scope-a',
+    workstreamHash: 'same-workstream-hash',
+    previousWorkstreamHash: 'same-workstream-hash',
+    matchScores: { Planning: 6 },
+    qualitySignals,
+  })
+  assert.equal(result, 'quality')
 })

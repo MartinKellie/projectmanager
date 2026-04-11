@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react'
 import { GlassPanel } from '@/components/layout/glass-panel'
 import { Button } from '@/components/ui/button'
-import { X, Building2, User, FolderKanban, FileUp } from 'lucide-react'
+import { X, Building2, User, FolderKanban, FileText } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { ProjectTemplateSelector } from './project-template-selector'
 import { BusinessCreateForm, ContactCreateForm } from './business-contact-forms'
 import { ProjectCreateForm } from './project-create-form'
-import { ProjectScopeImportFlow } from '@/components/projects/project-scope-import-flow'
+import { ProjectBriefCreateFlow } from '@/components/projects/project-brief-create-flow'
 import { useAuthContext } from '@/contexts/auth-context'
 import { cloneProject } from '@/services/projects'
 import { triggerAppDataRefresh } from '@/lib/events/data-refresh'
@@ -32,7 +32,7 @@ export type OnboardingStep =
   | 'contact'
   | 'project'
   | 'project-template'
-  | 'project-scope-import'
+  | 'project-brief-create'
 
 export function OnboardingModal({
   isOpen,
@@ -120,24 +120,24 @@ export function OnboardingModal({
     contact: 'Add Contact',
     project: 'Add Project',
     'project-template': 'Add Project',
-    'project-scope-import': 'New project from scope',
+    'project-brief-create': 'New project from brief',
   }
 
   return (
     <div
       className={cn(
         'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4',
-        step !== 'project-scope-import' && 'backdrop-blur-sm'
+        step !== 'project-brief-create' && 'backdrop-blur-sm'
       )}
     >
       <GlassPanel
         className={cn(
           'relative w-full p-6 shadow-depth',
-          step === 'project-scope-import'
+          step === 'project-brief-create'
             ? 'max-w-lg max-h-[90vh] overflow-y-auto'
             : 'max-w-md'
         )}
-        variant={step === 'project-scope-import' ? 'solid' : 'strong'}
+        variant={step === 'project-brief-create' ? 'solid' : 'strong'}
       >
         <button
           onClick={onClose}
@@ -209,7 +209,7 @@ export function OnboardingModal({
             </button>
 
             <button
-              onClick={() => setStep('project-scope-import')}
+              onClick={() => setStep('project-brief-create')}
               className={cn(
                 'w-full flex items-center gap-4 p-4 rounded-lg',
                 'glass hover:glass-strong transition-all card-hover',
@@ -217,12 +217,12 @@ export function OnboardingModal({
               )}
             >
               <div className="p-2 rounded-lg bg-white/10 icon-bounce">
-                <FileUp size={24} />
+                <FileText size={24} />
               </div>
               <div>
-              <h3 className="font-semibold mb-1">New project from scope</h3>
+                <h3 className="font-semibold mb-1">New project from brief</h3>
                 <p className="text-sm text-white/60">
-                  Import a scope and create a project
+                  Compose or upload project_brief.md, then add scope on the project
                 </p>
               </div>
             </button>
@@ -234,19 +234,24 @@ export function OnboardingModal({
             userId={user.uid}
             onSelectTemplate={handleTemplateSelect}
             onCreateNew={handleProjectCreateNew}
-            onImportFromScope={() => setStep('project-scope-import')}
+            onCreateFromBrief={() => setStep('project-brief-create')}
             onCancel={handleBack}
           />
         )}
 
-        {step === 'project-scope-import' && user && (
-          <ProjectScopeImportFlow
+        {step === 'project-brief-create' && user && (
+          <ProjectBriefCreateFlow
             userId={user.uid}
+            ownerLabel={
+              user.displayName?.trim() ||
+              user.email?.split('@')[0]?.trim() ||
+              'Owner'
+            }
             onCancel={() => setStep('project-template')}
             onSuccess={(projectId) => {
               triggerAppDataRefresh()
               triggerAppToast({
-                message: 'Project created from scope',
+                message: 'Project created from brief — open it to import scope.md when ready',
               })
               onProjectCreated?.(projectId)
               onClose()
