@@ -1,9 +1,12 @@
 'use client'
 
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Project } from '@/types/database'
 import { formTextareaClass } from '@/components/edit-forms/form-input-classes'
 import { FileUp, Loader2 } from 'lucide-react'
+import { ProjectScopeImportModal } from '@/components/projects/project-scope-import-modal'
+import { triggerAppToast } from '@/lib/events/toast'
 import { useProjectScopeSection } from '@/hooks/use-project-scope-section'
 import { ProjectScopeBacklogList } from './project-scope-backlog-list'
 
@@ -37,7 +40,9 @@ export function ProjectDetailScopeSection({
     maxScopeChars,
   } = useProjectScopeSection(userId, project, onProjectUpdated)
 
-  function handleFilePick(e: React.ChangeEvent<HTMLInputElement>) {
+  const [scopeImportOpen, setScopeImportOpen] = useState(false)
+
+  function handlePlainTextFilePick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
     const reader = new FileReader()
@@ -54,23 +59,31 @@ export function ProjectDetailScopeSection({
       <div>
         <h3 className="text-sm font-semibold text-white/90">Scope & tasks</h3>
         <p className="text-xs text-white/45 mt-1">
-          Add or import <code className="text-white/60">scope.md</code>, save, then generate an
+          Use <strong className="font-medium text-white/70">Import scope file</strong> for the same AI
+          extraction and review as Project Radar (recommended). Or paste below, save, then generate an
           ordered backlog. Max {maxScopeChars.toLocaleString()} characters.
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5 text-xs"
+          onClick={() => setScopeImportOpen(true)}
+        >
+          <FileUp size={14} />
+          Import scope file
+        </Button>
+        <label className="cursor-pointer text-xs text-white/45 underline decoration-white/20 underline-offset-2 hover:text-white/65">
           <input
             type="file"
             accept=".md,.markdown,.txt,text/markdown,text/plain"
             className="sr-only"
-            onChange={handleFilePick}
+            onChange={handlePlainTextFilePick}
           />
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs text-white/80 hover:bg-white/5">
-            <FileUp size={14} />
-            Import file
-          </span>
+          Plain text only
         </label>
         <span className="text-xs text-white/40">
           {scopeDraft.length.toLocaleString()} / {maxScopeChars.toLocaleString()}
@@ -144,6 +157,17 @@ export function ProjectDetailScopeSection({
         userId={userId}
         projectId={project.id}
         onBacklogChanged={() => void loadBacklog()}
+      />
+
+      <ProjectScopeImportModal
+        isOpen={scopeImportOpen}
+        userId={userId}
+        initialProjectId={project.id}
+        onClose={() => setScopeImportOpen(false)}
+        onCreated={() => {
+          triggerAppToast({ message: 'Scope imported' })
+          onProjectUpdated()
+        }}
       />
     </section>
   )

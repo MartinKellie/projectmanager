@@ -9,25 +9,33 @@ import { ProjectDetailModal } from '@/components/detail/project-detail-modal'
 import { EditProjectModal } from '@/components/edit-forms/edit-project-modal'
 import type { Business, Project } from '@/types/database'
 import { Button } from '@/components/ui/button'
-import { FileUp, FolderKanban, Building2, Calendar, TrendingUp } from 'lucide-react'
+import { FileText, FileUp, FolderKanban, Building2, Calendar, TrendingUp } from 'lucide-react'
 import { handleCardOpenKeyDown } from '@/lib/utils/card-open-keyboard'
 import { formatRelativeTime, formatDate } from '@/lib/utils/date'
 import { truncateText } from '@/lib/utils/truncate-text'
 import { APP_DATA_REFRESH_EVENT, triggerAppDataRefresh } from '@/lib/events/data-refresh'
 import { triggerAppToast } from '@/lib/events/toast'
 import { ProjectScopeImportModal } from '@/components/projects/project-scope-import-modal'
+import { ProjectBriefCreateModal } from '@/components/projects/project-brief-create-modal'
+import { useAuthContext } from '@/contexts/auth-context'
 
 interface ProjectsViewProps {
   userId: string
 }
 
 export function ProjectsView({ userId }: ProjectsViewProps) {
+  const { user } = useAuthContext()
+  const ownerLabel =
+    user?.displayName?.trim() ||
+    user?.email?.split('@')[0]?.trim() ||
+    'Owner'
   const [projects, setProjects] = useState<Project[]>([])
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [loading, setLoading] = useState(true)
   const [detailProject, setDetailProject] = useState<Project | null>(null)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [scopeImportOpen, setScopeImportOpen] = useState(false)
+  const [briefCreateOpen, setBriefCreateOpen] = useState(false)
 
   const loadProjects = useCallback(async () => {
     try {
@@ -92,26 +100,47 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
         <div className="text-center py-8">
           <FolderKanban size={48} className="mx-auto mb-4 text-white/40" />
           <p className="text-white/60">No projects yet</p>
-          <p className="text-xs text-white/40 mt-2">Use &quot;Add New&quot; to create your first project</p>
-          <div className="mt-4 flex items-center justify-center">
+          <p className="text-xs text-white/40 mt-2">
+            Start with a project brief, then import scope on that project
+          </p>
+          <div className="mt-4 flex flex-col items-center justify-center gap-2 sm:flex-row">
             <Button
               type="button"
               variant="default"
               className="gap-2"
+              onClick={() => setBriefCreateOpen(true)}
+            >
+              <FileText size={16} />
+              New project from brief
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
               onClick={() => setScopeImportOpen(true)}
             >
-              <FileUp size={16} />
-              New project from scope
+              Import scope
             </Button>
           </div>
         </div>
+        <ProjectBriefCreateModal
+          isOpen={briefCreateOpen}
+          userId={userId}
+          ownerLabel={ownerLabel}
+          onClose={() => setBriefCreateOpen(false)}
+          onCreated={() => {
+            triggerAppDataRefresh()
+            triggerAppToast({ message: 'Project created from brief' })
+            void loadProjects()
+          }}
+        />
         <ProjectScopeImportModal
           isOpen={scopeImportOpen}
           userId={userId}
           onClose={() => setScopeImportOpen(false)}
           onCreated={() => {
             triggerAppDataRefresh()
-            triggerAppToast({ message: 'Project created from scope' })
+            triggerAppToast({ message: 'Scope imported' })
             void loadProjects()
           }}
         />
@@ -121,15 +150,23 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
 
   return (
     <>
-      <div className="flex justify-end mb-2">
+      <div className="mb-2 flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="default"
           className="gap-2"
+          onClick={() => setBriefCreateOpen(true)}
+        >
+          <FileText size={16} />
+          New project from brief
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="gap-2"
           onClick={() => setScopeImportOpen(true)}
         >
-          <FileUp size={16} />
-          New project from scope
+          Import scope
         </Button>
       </div>
       <div className="space-y-3">
@@ -238,13 +275,24 @@ export function ProjectsView({ userId }: ProjectsViewProps) {
           loadProjects()
         }}
       />
+      <ProjectBriefCreateModal
+        isOpen={briefCreateOpen}
+        userId={userId}
+        ownerLabel={ownerLabel}
+        onClose={() => setBriefCreateOpen(false)}
+        onCreated={() => {
+          triggerAppDataRefresh()
+          triggerAppToast({ message: 'Project created from brief' })
+          void loadProjects()
+        }}
+      />
       <ProjectScopeImportModal
         isOpen={scopeImportOpen}
         userId={userId}
         onClose={() => setScopeImportOpen(false)}
         onCreated={() => {
           triggerAppDataRefresh()
-          triggerAppToast({ message: 'Project created from scope' })
+          triggerAppToast({ message: 'Scope imported' })
           void loadProjects()
         }}
       />

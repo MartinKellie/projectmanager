@@ -18,6 +18,8 @@ import {
 import type { DocumentData } from '@/types/database'
 import type { ActionResponse } from '@/types/actions'
 
+const SHARED_OWNER_ID = 'shared'
+
 const USER_SCOPED_COLLECTIONS = [
   businessesCollection,
   contactsCollection,
@@ -28,7 +30,6 @@ const USER_SCOPED_COLLECTIONS = [
   dailyPlanCollection,
   dailyPlanRecordCollection,
   aiEventsCollection,
-  projectConfidenceHistoryCollection,
 ] as const
 
 async function deleteUserScopedDocuments(userId: string, collectionName: string): Promise<void> {
@@ -36,14 +37,30 @@ async function deleteUserScopedDocuments(userId: string, collectionName: string)
   await Promise.all(docs.map((doc) => deleteDocument(collectionName, doc.id)))
 }
 
+async function deleteProjectConfidenceHistoryForUserProjects(userId: string): Promise<void> {
+  const projects = await getDocuments<DocumentData>(projectsCollection, [where('userId', '==', userId)])
+  for (const project of projects) {
+    const historyRows = await getDocuments<DocumentData>(projectConfidenceHistoryCollection, [
+      where('projectId', '==', project.id),
+    ])
+    await Promise.all(
+      historyRows.map((row) => deleteDocument(projectConfidenceHistoryCollection, row.id))
+    )
+  }
+}
+
 export async function resetUserData(userId: string): Promise<ActionResponse<void>> {
   try {
-    for (const collectionName of USER_SCOPED_COLLECTIONS) {
-      await deleteUserScopedDocuments(userId, collectionName)
-    }
+    // Dataset is intentionally shared across authenticated sessions.
+    const ownerId = userId === SHARED_OWNER_ID ? userId : SHARED_OWNER_ID
 
-    const userDoc = await getDocument<DocumentData>(usersCollection, userId)
-    if (userDoc) await deleteDocument(usersCollection, userId)
+    for (const collectionName of USER_SCOPED_COLLECTIONS) {
+      await deleteUserScopedDocuments(ownerId, collectionName)
+    }
+    await deleteProjectConfidenceHistoryForUserProjects(ownerId)
+
+    const sharedUserDoc = await getDocument<DocumentData>(usersCollection, SHARED_OWNER_ID)
+    if (sharedUserDoc) await deleteDocument(usersCollection, SHARED_OWNER_ID)
 
     return { success: true, data: undefined }
   } catch (error) {

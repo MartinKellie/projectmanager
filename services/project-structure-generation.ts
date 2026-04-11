@@ -14,6 +14,12 @@ import {
   STRUCTURE_MAX_TOTAL_TASKS,
   buildStructurePlan,
 } from '@/services/project-structure-plan'
+import {
+  buildQualitySignals,
+  buildTaskHash,
+  buildWorkstreamHash,
+  classifyFailureLayer,
+} from '@/services/scope-import/diagnostics'
 import { createProjectBacklogAction, getProjectBacklogActions } from '@/services/actions'
 import { getProject, updateProject } from '@/services/projects'
 
@@ -60,6 +66,38 @@ export async function generateProjectStructureFromApprovedScope(
     importCandidateWorkstreams: project.importCandidateWorkstreams,
     scopeMarkdownHash: project.scopeMarkdownHash || null,
   })
+  const workstreamHash = buildWorkstreamHash(plan.workstreams.map((workstream) => workstream.title))
+  const taskHash = buildTaskHash(plan.workstreams)
+  const qualitySignals = buildQualitySignals({
+    workstreams: plan.workstreams,
+    selectedBullets: plan.deterministicTrace?.selectedBullets || {},
+    scopeMarkdown,
+  })
+  const classification = classifyFailureLayer({
+    scopeHash: project.scopeMarkdownHash || null,
+    previousScopeHash: project.structureDiagnostics?.hashTriplet.scopeHash || null,
+    workstreamHash,
+    previousWorkstreamHash: project.structureDiagnostics?.hashTriplet.workstreamHash || null,
+    matchScores: plan.deterministicTrace?.matchScores || {},
+    qualitySignals,
+  })
+  if (
+    classification === 'stability' &&
+    project.structureDiagnostics?.hashTriplet.workstreamHash &&
+    project.structureDiagnostics.hashTriplet.workstreamHash !== workstreamHash
+  ) {
+    console.error(
+      '[project-structure] STABILITY_FAILURE task/workstream hash drift',
+      JSON.stringify({
+        projectId,
+        scopeHash: project.scopeMarkdownHash || null,
+        previousWorkstreamHash: project.structureDiagnostics.hashTriplet.workstreamHash,
+        workstreamHash,
+        previousTaskHash: project.structureDiagnostics.hashTriplet.taskHash,
+        taskHash,
+      })
+    )
+  }
   const totalPlannedTasks = plan.workstreams.reduce((sum, ws) => sum + ws.tasks.length, 0)
   if (totalPlannedTasks > STRUCTURE_MAX_TOTAL_TASKS) {
     return {
@@ -124,6 +162,21 @@ export async function generateProjectStructureFromApprovedScope(
     openQuestions: plan.openQuestions,
     initialStructureSnapshot: snapshot,
     structureConfidence: plan.structureConfidence,
+    structureDiagnostics: {
+      hashTriplet: {
+        scopeHash: project.scopeMarkdownHash || null,
+        workstreamHash,
+        taskHash,
+      },
+      plannerMode: 'deterministic',
+      sectionMatchMap: plan.deterministicTrace?.sectionMatchMap || {},
+      matchScores: plan.deterministicTrace?.matchScores || {},
+      selectedBullets: plan.deterministicTrace?.selectedBullets || {},
+      fallbackUsedPerWorkstream: plan.deterministicTrace?.fallbackUsedPerWorkstream || {},
+      qualitySignals,
+      classification,
+      createdAt: dateToTimestamp(new Date()),
+    },
     lastTouchedAt: dateToTimestamp(new Date()),
   })
 

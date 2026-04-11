@@ -6,6 +6,7 @@ import { DetailFieldList, DetailFieldRow } from './detail-field-list'
 import { PlaceholderDetailSection } from './placeholder-detail-section'
 import { ProjectDetailPlanningSection } from './project-detail-planning-section'
 import { ProjectDetailScopeSection } from './project-detail-scope-section'
+import { ProjectBriefSection } from '@/components/project/project-brief-section'
 
 interface ProjectDetailContentProps {
   userId: string
@@ -71,6 +72,8 @@ export function ProjectDetailContent({
       </DetailFieldList>
 
       <ProjectDetailPlanningSection project={project} />
+
+      <ProjectBriefSection project={project} onUpdated={onProjectUpdated} />
 
       <ProjectDetailScopeSection
         userId={userId}

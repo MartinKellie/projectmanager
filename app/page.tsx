@@ -126,7 +126,7 @@ export default function HomePage() {
         }
         rightColumn={
           <div className="p-4">
-            <GlassPanel>
+            <GlassPanel id="project-radar">
               <h2 className="text-lg font-semibold mb-4">Project Radar</h2>
               {user ? (
                 <ProjectList

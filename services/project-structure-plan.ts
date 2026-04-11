@@ -70,6 +70,7 @@ function capPlanDeterministically(
     milestones: plan.milestones.slice(0, MAX_MILESTONES).map((m) => m.slice(0, 300)),
     openQuestions: plan.openQuestions.slice(0, MAX_OPEN_QUESTIONS).map((q) => q.slice(0, 500)),
     structureConfidence: Math.max(0, Math.min(1, plan.structureConfidence)),
+    deterministicTrace: plan.deterministicTrace,
   }
 }
 

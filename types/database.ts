@@ -101,6 +101,44 @@ export interface ProjectInitialStructureSnapshot {
   structureConfidence?: number
 }
 
+export type DiagnosticsClassification = 'stability' | 'correctness' | 'quality' | 'healthy'
+
+export interface DiagnosticsHashTriplet {
+  scopeHash: string | null
+  workstreamHash: string | null
+  taskHash: string | null
+}
+
+export interface ProjectImportDiagnostics {
+  hashTriplet: DiagnosticsHashTriplet
+  resolverVersion: string
+  workstreamSource: 'scope' | 'custom' | 'default'
+  fallbackUsed: boolean
+  resolvedWorkstreams: string[]
+  canonicalLabelsBeforeAfter: {
+    before: string[]
+    after: string[]
+  }
+  classification: DiagnosticsClassification
+  createdAt: Date | string
+}
+
+export interface ProjectStructureDiagnostics {
+  hashTriplet: DiagnosticsHashTriplet
+  plannerMode: 'deterministic' | 'ai'
+  sectionMatchMap: Record<string, string | null>
+  matchScores: Record<string, number>
+  selectedBullets: Record<string, string[]>
+  fallbackUsedPerWorkstream: Record<string, boolean>
+  qualitySignals: {
+    fallbackTaskRatio: number
+    vagueVerbRatio: number
+    lexicalOverlapRatio: number
+  }
+  classification: DiagnosticsClassification
+  createdAt: Date | string
+}
+
 export interface Project {
   id: string
   userId: string
@@ -153,6 +191,15 @@ export interface Project {
   deterministicResolverVersion?: string | null
   /** True only when user explicitly customised workstream chips before save. */
   didUserCustomizeWorkstreams?: boolean | null
+  /** Scope import diagnostics envelope for stability/correctness/quality. */
+  importDiagnostics?: ProjectImportDiagnostics | null
+  /** Structure generation diagnostics envelope for stability/correctness/quality. */
+  structureDiagnostics?: ProjectStructureDiagnostics | null
+  /**
+   * Project definition brief (`project_brief.md` content). Logical path:
+   * `/projects/<project-name>/project_brief.md`; stored as markdown on the project document.
+   */
+  projectBriefMarkdown?: string | null
 }
 
 export interface TimeLog {
@@ -200,6 +247,52 @@ export interface DailyIntent {
   createdAt: Date | string
 }
 
+/** Single reason label for Plan My Day (deterministic planner). */
+export type PlanReasonLabel =
+  | 'Blocker'
+  | 'Due'
+  | 'Overdue'
+  | 'Focus'
+  | 'Quick win'
+
+export interface PlanTaskRationaleSnapshot {
+  matchedIntent?: boolean
+  overdue?: boolean
+  dueSoon?: boolean
+  blocking?: boolean
+  quickWin?: boolean
+  stageMisaligned?: boolean
+}
+
+export interface DeterministicPlanTaskSnapshot {
+  actionId: string
+  planReasonLabel: PlanReasonLabel
+  position: number
+  isAnchor: boolean
+  rationale: PlanTaskRationaleSnapshot
+  /** Display context (optional for legacy snapshots). */
+  projectName?: string
+  workstreamName?: string | null
+}
+
+export interface PlanInterventionSummary {
+  hasIntervention: boolean
+  reason?: 'blocker' | 'overdue' | 'due_soon' | 'stage_misalignment'
+  message?: string
+}
+
+/** Persisted snapshot for deterministic Plan My Day (stable during the day). */
+export interface DeterministicDailyPlanSnapshot {
+  version: string
+  generatedAt: string
+  todayIntentSnapshot: string
+  totalCandidatesEvaluated: number
+  insertionsToday: number
+  userReordered: boolean
+  tasks: DeterministicPlanTaskSnapshot[]
+  intervention?: PlanInterventionSummary
+}
+
 export interface DailyPlan {
   id: string // date-based (e.g., "2026-02-21")
   userId: string
@@ -209,6 +302,8 @@ export interface DailyPlan {
   finalActionIds: string[] // User-approved action IDs
   createdAt: Date | string
   updatedAt: Date | string
+  /** When set, Plan My Day used the deterministic engine; tasks mirror finalActionIds order. */
+  deterministicPlan?: DeterministicDailyPlanSnapshot | null
 }
 
 export interface DailyPlanRecord {

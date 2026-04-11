@@ -9,6 +9,7 @@ interface GlassPanelProps {
   variant?: 'default' | 'strong' | 'solid'
   glow?: boolean
   style?: CSSProperties
+  id?: string
 }
 
 export function GlassPanel({
@@ -17,9 +18,11 @@ export function GlassPanel({
   variant = 'default',
   glow = false,
   style,
+  id,
 }: GlassPanelProps) {
   return (
     <div
+      id={id}
       className={cn(
         'rounded-lg p-4 shadow-depth transition-gpu',
         variant === 'solid'
